@@ -7,6 +7,15 @@ The first release focuses on reading. Editing, file creation and conversion
 interfaces are disabled by default; their experimental source remains for future work.
 iOS is not a supported release target yet.
 
+## Web Prototype & Editor Suite
+
+The repository now includes an interactive **Web Editor & Converter Suite** located under [`web-editor/`](web-editor/):
+- **PDF Annotation & Drawing:** Multi-color pen, translucent highlighter, digital signature, and text annotations.
+- **Permanent Redaction:** Black-out confidential data and export flattened, clean PDF documents.
+- **Multi-Format Conversion:** Client-side conversion from PDF to Word (.docx), Excel (.xlsx), PowerPoint (.pptx), text, and images.
+- **Mobile Page Organizer:** Page rotation, deletion, and thumbnail management.
+- See [`web-editor/PDF_READER_EDITOR_ROADMAP.md`](web-editor/PDF_READER_EDITOR_ROADMAP.md) for full architectural documentation.
+
 ## Download the APK
 
 | APK | Download size | Device |

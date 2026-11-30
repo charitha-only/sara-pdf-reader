@@ -31,3 +31,7 @@ private_fixtures/
 *.aab
 app.*.symbols
 app.*.map.json
+# Web Editor tooling
+web-editor/node_modules/
+web-editor/dist/
+web-editor/.local
