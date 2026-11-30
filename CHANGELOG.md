@@ -1,3 +1,12 @@
+## v2.0
+
+- Native PDF Object Editor is fully enabled: edit, move, transform or delete text, vector lines, and image objects with atomic save.
+- PDF Page Manager: reorder pages, rotate clockwise/counter-clockwise, and delete unneeded pages with live thumbnail previews.
+- PDF Forms & Annotations: fill standard AcroForm text fields and checkboxes with undo/redo support.
+- Text boxes and annotations: insert editable text notes with font size, color, bold style, and Sinhala font fallback.
+- Permanent redaction: black out sensitive text, credentials or private numbers, writing clean raster streams that permanently omit underlying data.
+- Retains all offline privacy guarantees, zero Internet permissions, and bundled Sinhala OCR recognition.
+
 ## v1.16
 
 - New Office documents open in Fit width so wide Word pages and Excel sheets are visible across the screen. Existing saved view settings still take precedence.

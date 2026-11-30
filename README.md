@@ -1,30 +1,20 @@
 # Sara PDF Reader
 
-Free, open-source Android document reader built with Flutter. Version **v1.16** (Android build 25).
-Read PDFs, preview Office documents, read EPUB books and UTF-8 text, and view images locally.
+Free, open-source Android document reader and native PDF editor built with Flutter. Version **v2.0** (Android build 26).
+Read PDFs, preview Office documents, read EPUB books and UTF-8 text, edit PDF objects natively, and view images locally.
 The app was previously developed under the working name Pageflow.
-The first release focuses on reading. Editing, file creation and conversion
-interfaces are disabled by default; their experimental source remains for future work.
+The v2.0 release fully enables the Native PDF Object Editor, AcroForm filling, and Page Manager.
 iOS is not a supported release target yet.
-
-## Web Prototype & Editor Suite
-
-The repository now includes an interactive **Web Editor & Converter Suite** located under [`web-editor/`](web-editor/):
-- **PDF Annotation & Drawing:** Multi-color pen, translucent highlighter, digital signature, and text annotations.
-- **Permanent Redaction:** Black-out confidential data and export flattened, clean PDF documents.
-- **Multi-Format Conversion:** Client-side conversion from PDF to Word (.docx), Excel (.xlsx), PowerPoint (.pptx), text, and images.
-- **Mobile Page Organizer:** Page rotation, deletion, and thumbnail management.
-- See [`web-editor/PDF_READER_EDITOR_ROADMAP.md`](web-editor/PDF_READER_EDITOR_ROADMAP.md) for full architectural documentation.
 
 ## Download the APK
 
 | APK | Download size | Device |
 | --- | --- | --- |
-| [ARM64 APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v1.16/Sara-PDF-Reader-v1.16-arm64-v8a.apk) | 58.8 MB | Most modern Android phones |
-| [ARMv7 APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v1.16/Sara-PDF-Reader-v1.16-armeabi-v7a.apk) | 53.2 MB | Phones running 32-bit Android |
-| [Universal APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v1.16/Sara-PDF-Reader-v1.16.apk) | 133.3 MB | Use when unsure which architecture is supported |
+| [ARM64 APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.0/Sara-PDF-Reader-v2.0-arm64-v8a.apk) | 58.8 MB | Most modern Android phones |
+| [ARMv7 APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.0/Sara-PDF-Reader-v2.0-armeabi-v7a.apk) | 53.2 MB | Phones running 32-bit Android |
+| [Universal APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.0/Sara-PDF-Reader-v2.0.apk) | 133.3 MB | Use when unsure which architecture is supported |
 
-All three APKs have the same v1.16 reader features and offline resources. The
+All three APKs have the same v2.0 reader and editor features and offline resources. The
 universal APK bundles native libraries for ARM64, ARMv7 and x86-64 together;
 the smaller APKs include the libraries for one architecture. Sizes use MiB,
 rounded to match GitHub's displayed MB sizes.
@@ -36,19 +26,21 @@ Each release has its own version tag, update notes, signed APK and SHA-256
 checksum. Older releases remain available when a new version is published.
 Install the APK on Android 8 or later. To update an existing installation,
 download and install the newer APK from the same publisher; the signing key
-must match. The current release label and Android version name are **v1.16**;
-Flutter's internal semantic version is `1.1.6+25`.
+must match. The current release label and Android version name are **v2.0**;
+Flutter's internal semantic version is `2.0.0+26`.
 
 See [RELEASING.md](RELEASING.md) for publishing the next version.
 
-## v1.16 improvements
+## v2.0 improvements
 
-- New Office documents open in Fit width so wide Word pages and Excel sheets are visible across the screen. Existing saved view settings still take precedence.
-- Fit width and Fit page display the effective renderer percentage. Word, Excel, PowerPoint and legacy/text viewers report their applied CSS scale through the existing local bridge; invalid or non-finite reports are ignored.
-- Zoom buttons step from the currently displayed scale instead of treating every fit as 100% and jumping to 125%. Added 10% and 25% manual levels for wide sheets; manual zoom is bounded to 10–300%. Fit modes can still go smaller to show a very wide document.
-- Zoom buttons disable at their respective limits, while loading/restoring, and while a zoom command is pending. Low manual zoom settings are retained in reading data and manual backups.
+- **Native PDF Object Editor:** Edit, transform, reposition and delete text, vector lines, and image objects with atomic save and undo/redo support.
+- **PDF Page Manager:** Reorder pages, rotate clockwise or counter-clockwise, delete pages and split ranges with visual thumbnails.
+- **PDF Forms (AcroForms):** Fill standard PDF forms, text inputs and checkboxes with instant save and verification.
+- **Text Boxes & Annotations:** Insert custom text boxes with font sizing, colors, bold formatting, and Sinhala fallback fonts.
+- **Permanent Redaction:** Sanitize sensitive credentials, numbers or text with permanent black-out rasterization.
+- **Offline Privacy:** 100% private, on-device operation with zero Internet permissions requested.
 
-See [update notes](release-notes/v1.16.md).
+See [update notes](release-notes/v2.0.md).
 
 [Download the Sara logo PNG](https://github.com/charitha-only/sara-pdf-reader/releases/download/v1.16/Sara-PDF-Reader-logo.png).
 

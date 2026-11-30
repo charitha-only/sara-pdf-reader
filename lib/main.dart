@@ -65,10 +65,10 @@ const ink = Color(0xFF092F35);
 const teal = Color(0xFF07363B);
 const aqua = Color(0xFFB8ECEE);
 const canvas = Color(0xFFF3F7F7);
-// Reader launch: keep future editing work dormant.
+// v2.0 release: Native PDF editing and page management enabled.
 const _editingEnabled = bool.fromEnvironment(
   'PAGEFLOW_EDITING',
-  defaultValue: false,
+  defaultValue: true,
 );
 final _incomingRevision = ValueNotifier<int>(0);
 const _shareChannel = MethodChannel('pageflow_reader/share');
@@ -2660,7 +2660,7 @@ class _SettingsPage extends StatelessWidget {
           onTap: () => showLicensePage(
             context: context,
             applicationName: 'Sara PDF Reader',
-            applicationVersion: 'v1.16',
+            applicationVersion: 'v2.0',
           ),
         ),
         Card(
@@ -2734,7 +2734,7 @@ class _SettingsPage extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 18, 4, 6),
           child: LocalizedText(
-            'Sara PDF Reader · v1.16',
+            'Sara PDF Reader · v2.0',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
