@@ -1,3 +1,9 @@
+## v2.1
+
+- Direct 1-tap access to Pages (reorder, rotate, delete, split), Forms (AcroForms), Redact (permanent black-out), and Convert & Export (Word, Excel, PowerPoint, TXT, CSV, PNG, JPEG, Merge PDFs) right from the PDF reader Edit Tools strip.
+- Horizontally scrollable Edit Tools bar with accessible touch targets and full Sinhala localization across Edit Tools, Convert & Export sheet, Reading options menu, and Home screen controls.
+- Shared save-copy / replace-library-original workflow across all direct editing tools.
+
 ## v2.0
 
 - Native PDF Object Editor is fully enabled: edit, move, transform or delete text, vector lines, and image objects with atomic save.

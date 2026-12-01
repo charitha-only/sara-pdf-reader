@@ -51,7 +51,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         // Public release label; Flutter uses semantic version 1.1.6 internally.
-        versionName = "v2.0"
+        versionName = "v2.1"
         buildConfigField("String", "RELEASE_CERT_SHA256", "\"$releaseFingerprint\"")
     }
 

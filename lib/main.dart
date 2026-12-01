@@ -2095,7 +2095,7 @@ class _HomePageState extends State<HomePage> {
                               ),
                               SizedBox(height: 2),
                               LocalizedText(
-                                'Reader 👋',
+                                _editingEnabled ? 'Reader & Editor 👋' : 'Reader 👋',
                                 style: TextStyle(
                                   fontSize: 24,
                                   fontWeight: FontWeight.w800,
@@ -2108,6 +2108,7 @@ class _HomePageState extends State<HomePage> {
                         if (_editingEnabled)
                           _RoundIcon(
                             icon: Icons.note_add_outlined,
+                            tooltip: 'New text document',
                             onTap: _createTextDocument,
                           ),
                         const SizedBox(width: 9),
@@ -2524,16 +2525,21 @@ class _HomePageState extends State<HomePage> {
 }
 
 class _RoundIcon extends StatelessWidget {
-  const _RoundIcon({required this.icon, required this.onTap});
+  const _RoundIcon({required this.icon, required this.onTap, this.tooltip});
   final IconData icon;
   final VoidCallback onTap;
+  final String? tooltip;
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: icon == Icons.folder_open ? 'Import documents' : 'Settings',
-    child: Semantics(
-      button: true,
-      label: icon == Icons.folder_open ? 'Import documents' : 'Settings',
-      child: Material(
+  Widget build(BuildContext context) {
+    final label =
+        tooltip ??
+        (icon == Icons.folder_open ? 'Import documents' : 'Settings');
+    return Tooltip(
+      message: tr(label),
+      child: Semantics(
+        button: true,
+        label: tr(label),
+        child: Material(
         color: Theme.of(context).colorScheme.surface.withValues(alpha: .9),
         shape: const CircleBorder(),
         child: InkWell(
@@ -2546,8 +2552,9 @@ class _RoundIcon extends StatelessWidget {
           ),
         ),
       ),
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _SettingsPage extends StatelessWidget {
@@ -2660,7 +2667,7 @@ class _SettingsPage extends StatelessWidget {
           onTap: () => showLicensePage(
             context: context,
             applicationName: 'Sara PDF Reader',
-            applicationVersion: 'v2.0',
+            applicationVersion: 'v2.1',
           ),
         ),
         Card(
@@ -2734,7 +2741,7 @@ class _SettingsPage extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 18, 4, 6),
           child: LocalizedText(
-            'Sara PDF Reader · v2.0',
+            'Sara PDF Reader · v2.1',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -3211,16 +3218,7 @@ class _PdfReaderPageState extends State<_PdfReaderPage> {
         .showSnackBar(SnackBar(content: LocalizedText(text)));
   }
 
-  Future<void> _openNativeObjectEditor() async {
-    final savedPath = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (_) => _NativePdfEditorPage(
-          sourcePath: widget.document.path!,
-          pageNumber: _page,
-        ),
-      ),
-    );
-    if (!mounted || savedPath == null) return;
+  Future<void> _returnSavedDocument(String savedPath) async {
     final file = File(savedPath);
     final now = DateTime.now();
     final replacing = savedPath == widget.document.path;
@@ -3238,6 +3236,126 @@ class _PdfReaderPageState extends State<_PdfReaderPage> {
         bookmarks: replacing ? widget.document.bookmarks : {},
         isFavorite: replacing && widget.document.isFavorite,
       ),
+    );
+  }
+
+  Future<void> _openNativeObjectEditor() async {
+    final savedPath = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => _NativePdfEditorPage(
+          sourcePath: widget.document.path!,
+          pageNumber: _page,
+        ),
+      ),
+    );
+    if (!mounted || savedPath == null) return;
+    await _returnSavedDocument(savedPath);
+  }
+
+  Future<void> _openDirectEditorTool(
+    Widget Function(PdfiumObjectEditor editor) pageBuilder, {
+    String suffix = 'edited',
+  }) async {
+    final path = widget.document.path;
+    if (path == null) return;
+    PdfiumObjectEditor? editor;
+    try {
+      editor = await PdfiumObjectEditor.open(path);
+      if (!mounted) return;
+      final changed = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => pageBuilder(editor!)),
+      );
+      if (!mounted || changed != true) return;
+      final destination = await _promptSavePdfDestination(
+        context,
+        path,
+        suffix: suffix,
+      );
+      if (!mounted || destination == null) return;
+      await editor.saveTo(destination);
+      if (!mounted) return;
+      await _returnSavedDocument(destination);
+    } catch (error) {
+      if (mounted) _message('Could not open editor tool: $error');
+    } finally {
+      await editor?.dispose();
+    }
+  }
+
+  Future<void> _showConvertExportSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final actions = [
+          (
+            'Convert selectable text to Word',
+            Icons.description_outlined,
+            () => _exportOfficeFormat('word'),
+          ),
+          (
+            'Convert selectable text to Excel',
+            Icons.table_chart_outlined,
+            () => _exportOfficeFormat('excel'),
+          ),
+          (
+            'Convert selectable text to PowerPoint',
+            Icons.slideshow_outlined,
+            () => _exportOfficeFormat('ppt'),
+          ),
+          (
+            'Export extracted text as TXT',
+            Icons.text_snippet_outlined,
+            _exportPlainText,
+          ),
+          (
+            'Export extracted text as CSV',
+            Icons.grid_on_outlined,
+            _exportCsv,
+          ),
+          (
+            'Export current page as PNG',
+            Icons.image_outlined,
+            () => _exportCurrentPage(PdfPageImageFormat.png),
+          ),
+          (
+            'Export current page as JPEG',
+            Icons.photo_outlined,
+            () => _exportCurrentPage(PdfPageImageFormat.jpeg),
+          ),
+          (
+            'Merge this PDF with other PDFs',
+            Icons.merge_type,
+            _mergeWithOtherPdfs,
+          ),
+        ];
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: LocalizedText(
+                  'Convert & Export',
+                  style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              for (final action in actions)
+                ListTile(
+                  leading: Icon(action.$2, color: teal),
+                  title: LocalizedText(action.$1),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    action.$3();
+                  },
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -5174,11 +5292,11 @@ class _PdfReaderPageState extends State<_PdfReaderPage> {
             itemBuilder: (_) => [
               const PopupMenuItem(
                 value: 'contents',
-                child: Text('Document contents'),
+                child: LocalizedText('Document contents'),
               ),
               const PopupMenuItem(
                 value: 'scan',
-                child: Text('Read / search scanned text'),
+                child: LocalizedText('Read / search scanned text'),
               ),
               const PopupMenuItem(
                 value: 'width',
@@ -5186,7 +5304,7 @@ class _PdfReaderPageState extends State<_PdfReaderPage> {
               ),
               const PopupMenuItem(
                 value: 'rotateView',
-                child: Text('Rotate view 90°'),
+                child: LocalizedText('Rotate view 90°'),
               ),
               const PopupMenuItem(
                 value: 'page',
@@ -5194,7 +5312,7 @@ class _PdfReaderPageState extends State<_PdfReaderPage> {
               ),
               PopupMenuItem(
                 value: 'sepia',
-                child: Text(_sepia ? 'Normal colors' : 'Sepia reading'),
+                child: LocalizedText(_sepia ? 'Normal colors' : 'Sepia reading'),
               ),
             ],
           ),
@@ -5597,33 +5715,54 @@ class _PdfReaderPageState extends State<_PdfReaderPage> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      for (final tool in const [
-                        ('Objects', Icons.select_all),
-                        ('Annotate', Icons.draw_outlined),
-                        ('Highlight', Icons.highlight_outlined),
-                        ('Text', Icons.text_fields),
-                        ('Sign', Icons.gesture),
-                        ('Replace', Icons.find_replace),
-                      ])
-                        Expanded(
-                          child: _ToolButton(
-                            label: tool.$1,
-                            icon: tool.$2,
-                            onTap: switch (tool.$1) {
-                              'Objects' => _openNativeObjectEditor,
-                              'Annotate' => () => _openAnnotator(),
-                              'Highlight' => () => _openAnnotator(
-                                highlight: true,
-                              ),
-                              'Text' => _addTextStamp,
-                              'Replace' => _replaceTextOnCurrentPage,
-                              _ => _insertSignatureImage,
-                            },
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final tool in const [
+                          ('Objects', Icons.select_all),
+                          ('Pages', Icons.view_module_outlined),
+                          ('Forms', Icons.edit_document),
+                          ('Redact', Icons.security_outlined),
+                          ('Annotate', Icons.draw_outlined),
+                          ('Highlight', Icons.highlight_outlined),
+                          ('Text', Icons.text_fields),
+                          ('Sign', Icons.gesture),
+                          ('Replace', Icons.find_replace),
+                          ('Convert', Icons.transform),
+                        ])
+                          SizedBox(
+                            width: 60,
+                            child: _ToolButton(
+                              label: tool.$1,
+                              icon: tool.$2,
+                              onTap: switch (tool.$1) {
+                                'Objects' => _openNativeObjectEditor,
+                                'Pages' => () => _openDirectEditorTool(
+                                  (editor) => PdfPageManager(editor: editor),
+                                  suffix: 'pages',
+                                ),
+                                'Forms' => () => _openDirectEditorTool(
+                                  (editor) => PdfFormPage(editor: editor),
+                                  suffix: 'forms',
+                                ),
+                                'Redact' => () => _openDirectEditorTool(
+                                  (editor) => PdfRedactionPage(editor: editor),
+                                  suffix: 'redacted',
+                                ),
+                                'Annotate' => () => _openAnnotator(),
+                                'Highlight' => () => _openAnnotator(
+                                  highlight: true,
+                                ),
+                                'Text' => _addTextStamp,
+                                'Replace' => _replaceTextOnCurrentPage,
+                                'Convert' => _showConvertExportSheet,
+                                _ => _insertSignatureImage,
+                              },
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -5918,56 +6057,11 @@ class _NativePdfEditorPageState extends State<_NativePdfEditorPage> {
   Future<void> _save() async {
     final editor = _editor;
     if (editor == null || _busy) return;
-    final mode = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const LocalizedText('Save PDF'),
-        content: const LocalizedText(
-          'Save a new copy, or replace the original in this app’s library.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const LocalizedText('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 'replace'),
-            child: const LocalizedText('Replace library original'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, 'copy'),
-            child: const LocalizedText('Save copy'),
-          ),
-        ],
-      ),
+    final destination = await _promptSavePdfDestination(
+      context,
+      widget.sourcePath,
     );
-    if (!mounted || mode == null) return;
-    if (mode == 'replace') {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const LocalizedText('Replace the library PDF?'),
-          content: const LocalizedText(
-            'The current library copy will be overwritten. The file you originally picked from your device is kept.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const LocalizedText('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const LocalizedText('Replace'),
-            ),
-          ],
-        ),
-      );
-      if (!mounted || confirmed != true) return;
-    }
-    final source = File(widget.sourcePath);
-    final destination = mode == 'replace'
-        ? source.path
-        : '${source.parent.path}${Platform.pathSeparator}${source.uri.pathSegments.last.replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '')}_native_edit_${DateTime.now().millisecondsSinceEpoch}.pdf';
+    if (!mounted || destination == null) return;
     await _run((session) async {
       await session.saveTo(destination);
       if (mounted) Navigator.of(context).pop(destination);
@@ -6374,35 +6468,99 @@ class _ToolButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(13),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
+    return Tooltip(
+      message: tr(label),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(13),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, size: 19, color: theme.colorScheme.primary),
               ),
-              child: Icon(icon, size: 19, color: theme.colorScheme.primary),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 9,
-                color: theme.colorScheme.onSurfaceVariant,
+              const SizedBox(height: 6),
+              LocalizedText(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 10,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+Future<String?> _promptSavePdfDestination(
+  BuildContext context,
+  String sourcePath, {
+  String suffix = 'native_edit',
+}) async {
+  final mode = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const LocalizedText('Save PDF'),
+      content: const LocalizedText(
+        'Save a new copy, or replace the original in this app’s library.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const LocalizedText('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, 'replace'),
+          child: const LocalizedText('Replace library original'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, 'copy'),
+          child: const LocalizedText('Save copy'),
+        ),
+      ],
+    ),
+  );
+  if (!context.mounted || mode == null) return null;
+  if (mode == 'replace') {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const LocalizedText('Replace the library PDF?'),
+        content: const LocalizedText(
+          'The current library copy will be overwritten. The file you originally picked from your device is kept.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const LocalizedText('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const LocalizedText('Replace'),
+          ),
+        ],
+      ),
+    );
+    if (!context.mounted || confirmed != true) return null;
+  }
+  final source = File(sourcePath);
+  return mode == 'replace'
+      ? source.path
+      : '${source.parent.path}${Platform.pathSeparator}${source.uri.pathSegments.last.replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '')}_${suffix}_${DateTime.now().millisecondsSinceEpoch}.pdf';
 }
 
 Object _officePreflight((Uint8List, String) request) =>

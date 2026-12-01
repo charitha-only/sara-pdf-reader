@@ -1,20 +1,20 @@
 # Sara PDF Reader
 
-Free, open-source Android document reader and native PDF editor built with Flutter. Version **v2.0** (Android build 26).
+Free, open-source Android document reader and native PDF editor built with Flutter. Version **v2.1** (Android build 27).
 Read PDFs, preview Office documents, read EPUB books and UTF-8 text, edit PDF objects natively, and view images locally.
 The app was previously developed under the working name Pageflow.
-The v2.0 release fully enables the Native PDF Object Editor, AcroForm filling, and Page Manager.
+The v2.1 release upgrades the PDF reader with direct 1-tap access to Page Manager, Forms, Redaction, and Convert & Export right from the Edit Tools strip alongside full Sinhala editor localization.
 iOS is not a supported release target yet.
 
 ## Download the APK
 
 | APK | Download size | Device |
 | --- | --- | --- |
-| [ARM64 APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.0/Sara-PDF-Reader-v2.0-arm64-v8a.apk) | 58.8 MB | Most modern Android phones |
-| [ARMv7 APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.0/Sara-PDF-Reader-v2.0-armeabi-v7a.apk) | 53.2 MB | Phones running 32-bit Android |
-| [Universal APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.0/Sara-PDF-Reader-v2.0.apk) | 133.3 MB | Use when unsure which architecture is supported |
+| [ARM64 APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.1/Sara-PDF-Reader-v2.1-arm64-v8a.apk) | 57.1 MB | Most modern Android phones |
+| [ARMv7 APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.1/Sara-PDF-Reader-v2.1-armeabi-v7a.apk) | 51.2 MB | Phones running 32-bit Android |
+| [Universal APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.1/Sara-PDF-Reader-v2.1.apk) | 127.9 MB | Use when unsure which architecture is supported |
 
-All three APKs have the same v2.0 reader and editor features and offline resources. The
+All three APKs have the same v2.1 reader and editor features and offline resources. The
 universal APK bundles native libraries for ARM64, ARMv7 and x86-64 together;
 the smaller APKs include the libraries for one architecture. Sizes use MiB,
 rounded to match GitHub's displayed MB sizes.
@@ -26,23 +26,21 @@ Each release has its own version tag, update notes, signed APK and SHA-256
 checksum. Older releases remain available when a new version is published.
 Install the APK on Android 8 or later. To update an existing installation,
 download and install the newer APK from the same publisher; the signing key
-must match. The current release label and Android version name are **v2.0**;
-Flutter's internal semantic version is `2.0.0+26`.
+must match. The current release label and Android version name are **v2.1**;
+Flutter's internal semantic version is `2.1.0+27`.
 
 See [RELEASING.md](RELEASING.md) for publishing the next version.
 
-## v2.0 improvements
+## v2.1 improvements
 
-- **Native PDF Object Editor:** Edit, transform, reposition and delete text, vector lines, and image objects with atomic save and undo/redo support.
-- **PDF Page Manager:** Reorder pages, rotate clockwise or counter-clockwise, delete pages and split ranges with visual thumbnails.
-- **PDF Forms (AcroForms):** Fill standard PDF forms, text inputs and checkboxes with instant save and verification.
-- **Text Boxes & Annotations:** Insert custom text boxes with font sizing, colors, bold formatting, and Sinhala fallback fonts.
-- **Permanent Redaction:** Sanitize sensitive credentials, numbers or text with permanent black-out rasterization.
-- **Offline Privacy:** 100% private, on-device operation with zero Internet permissions requested.
+- **1-Tap Direct PDF Tools:** Open Page Manager (`Pages`), Interactive PDF Forms (`Forms`), and Permanent Redaction (`Redact`) directly from the reader Edit Tools bar with save-copy or replace-library-original support.
+- **Quick Convert & Export Sheet:** Tap `Convert` in the Edit Tools bar to convert selectable text to Word (`.docx`), Excel (`.xlsx`), PowerPoint (`.pptx`), Plain Text (`.txt`), or CSV, render current pages as PNG/JPEG, or merge PDFs.
+- **Scrollable Edit Tools Bar:** Horizontal scrollable tool bar providing 1-tap access to all 10 editing and conversion actions (`Objects`, `Pages`, `Forms`, `Redact`, `Annotate`, `Highlight`, `Text`, `Sign`, `Replace`, `Convert`).
+- **Full Sinhala Editor Localization:** Added Sinhala translations for all Edit Tools, Convert & Export actions, `Rotate view 90°`, `New text document`, and the Home editor greeting.
 
-See [update notes](release-notes/v2.0.md).
+See [update notes](release-notes/v2.1.md).
 
-[Download the Sara logo PNG](https://github.com/charitha-only/sara-pdf-reader/releases/download/v1.16/Sara-PDF-Reader-logo.png).
+[Download the Sara logo PNG](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.1/Sara-PDF-Reader-logo.png).
 
 ## Reader previews
 
