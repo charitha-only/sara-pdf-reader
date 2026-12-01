@@ -264,13 +264,19 @@ class _OfficeViewerState extends State<OfficeViewer> {
           ),
         ),
         PopupMenuButton<String>(
-          tooltip: 'Page fit',
+          tooltip: tr('Page fit'),
           initialValue: mode,
           onSelected: chooseScale,
           itemBuilder: (_) => const [
-            PopupMenuItem(value: 'width', child: Text('Fit width')),
-            PopupMenuItem(value: 'page', child: Text('Fit page / overview')),
-            PopupMenuItem(value: 'actual', child: Text('Original size (100%)')),
+            PopupMenuItem(value: 'width', child: LocalizedText('Fit width')),
+            PopupMenuItem(
+              value: 'page',
+              child: LocalizedText('Fit page / overview'),
+            ),
+            PopupMenuItem(
+              value: 'actual',
+              child: LocalizedText('Original size (100%)'),
+            ),
             PopupMenuItem(value: '0.1', child: Text('10%')),
             PopupMenuItem(value: '0.25', child: Text('25%')),
             PopupMenuItem(value: '0.5', child: Text('50%')),
@@ -303,7 +309,7 @@ class _OfficeViewerState extends State<OfficeViewer> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 IconButton(
-                  tooltip: 'Zoom out',
+                  tooltip: tr('Zoom out'),
                   onPressed: ready && nextOfficeZoom(effectiveScale, -1) != null
                       ? () => zoomStep(-1)
                       : null,
@@ -311,15 +317,15 @@ class _OfficeViewerState extends State<OfficeViewer> {
                 ),
                 Text(
                   mode == 'page'
-                      ? 'Fit page (${(controller.zoomScale * 100).round()}%)'
+                      ? '${tr('Fit page')} (${(controller.zoomScale * 100).round()}%)'
                       : mode == 'width'
-                      ? 'Fit width (${(controller.zoomScale * 100).round()}%)'
+                      ? '${tr('Fit width')} (${(controller.zoomScale * 100).round()}%)'
                       : mode == 'actual'
                       ? '100%'
                       : '${((double.tryParse(mode) ?? 1) * 100).round()}%',
                 ),
                 IconButton(
-                  tooltip: 'Zoom in',
+                  tooltip: tr('Zoom in'),
                   onPressed: ready && nextOfficeZoom(effectiveScale, 1) != null
                       ? () => zoomStep(1)
                       : null,
@@ -327,7 +333,7 @@ class _OfficeViewerState extends State<OfficeViewer> {
                 ),
                 TextButton(
                   onPressed: ready ? () => chooseScale('width') : null,
-                  child: const Text('Fit width'),
+                  child: const LocalizedText('Fit width'),
                 ),
                 TextButton(
                   onPressed: ready ? () => chooseScale('actual') : null,

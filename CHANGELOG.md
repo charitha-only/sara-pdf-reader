@@ -1,3 +1,11 @@
+## v2.4
+
+- Create New Blank PDF Directly from Library (`AddDocumentMenu` & `PdfiumObjectEditor.createBlankPdfFile`):
+  - Added **New blank PDF** directly inside the home `+` add menu so users can create a 1-, 2-, 5-, or 10-page A4 PDF on device with a custom filename and open it straight in the reader/editor for notes, annotations, signatures, or page management.
+  - Refactored PDFium document serialization into a shared isolate helper with bounds checks (`1..200` pages, finite positive dimensions) and atomic `.tmp` writes.
+- Complete Sinhala (`si`) Localization Coverage:
+  - Localized the `AddDocumentMenu` sheet, `New blank PDF` dialog, Home `Recently Added` / `Continue Reading` banner, `Folder and tags` and favorite sheet actions, and `OfficeViewer` page-fit & zoom controls via `LocalizedText` / `tr()`.
+
 ## v2.3
 
 - Native PDF Page Rotation, Reordering, and Blank Page Creation (`PdfiumObjectEditor` & `PdfPageManager`):

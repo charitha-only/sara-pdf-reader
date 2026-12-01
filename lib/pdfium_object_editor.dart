@@ -31,6 +31,32 @@ class PdfiumObjectEditor {
   }
 
   static const maxPdfBytes = 256 * 1024 * 1024;
+  static const maxBlankPages = 200;
+
+  /// Creates a valid blank PDF on disk using PDFium without network access.
+  static Future<void> createBlankPdfFile(
+    String destinationPath, {
+    int pages = 1,
+    double width = 595,
+    double height = 842,
+  }) async {
+    if (pages < 1 || pages > maxBlankPages) {
+      throw ArgumentError('Blank PDFs support 1 to $maxBlankPages pages.');
+    }
+    if (!width.isFinite || !height.isFinite || width <= 0 || height <= 0) {
+      throw ArgumentError('Enter positive page dimensions.');
+    }
+    await pdfrx.pdfrxFlutterInitialize();
+    final bytes = await pdfrx.PdfrxEntryFunctions.instance.compute(
+      _createBlankPdfBytes,
+      (pages: pages, width: width, height: height),
+    );
+    await _PdfiumSession._writeFileAtomically(
+      destinationPath,
+      bytes,
+      createParent: true,
+    );
+  }
 
   static Future<PdfiumObjectEditor> open(
     String path, {
@@ -342,6 +368,34 @@ class _EditorResult {
 
 // These globals are accessed exclusively inside pdfrx's worker isolate.
 final _sessions = <int, _PdfiumSession>{};
+Future<Uint8List> _createBlankPdfBytes(
+  ({int pages, double width, double height}) request,
+) async {
+  final api = pdfium.getPdfium(modulePath: pdfrx.Pdfrx.pdfiumModulePath);
+  final document = api.FPDF_CreateNewDocument();
+  if (document == ffi.nullptr) {
+    throw StateError('Could not create a blank PDF document.');
+  }
+  try {
+    for (var i = 0; i < request.pages; i++) {
+      final page = api.FPDFPage_New(document, i, request.width, request.height);
+      if (page == ffi.nullptr) {
+        throw StateError('Could not create a blank PDF page.');
+      }
+      try {
+        if (api.FPDFPage_GenerateContent(page) == 0) {
+          throw StateError('Could not initialize the blank PDF page.');
+        }
+      } finally {
+        api.FPDF_ClosePage(page);
+      }
+    }
+    return _PdfiumSession._serializeDocument(api, document);
+  } finally {
+    api.FPDF_CloseDocument(document);
+  }
+}
+
 Future<Uint8List> _unlockPdf(
   ({Uint8List bytes, String password}) request,
 ) async {
@@ -1129,8 +1183,12 @@ class _PdfiumSession {
     await _loadBytes(_redo.removeLast());
   }
 
-  Future<void> saveTo(String path) async {
-    final bytes = await _locked(() async => _saveBytes());
+  static Future<void> _writeFileAtomically(
+    String path,
+    Uint8List bytes, {
+    bool createParent = false,
+  }) async {
+    if (createParent) await File(path).parent.create(recursive: true);
     final temporary = File(
       '$path.${DateTime.now().microsecondsSinceEpoch}.tmp',
     );
@@ -1140,6 +1198,11 @@ class _PdfiumSession {
     } finally {
       if (await temporary.exists()) await temporary.delete();
     }
+  }
+
+  Future<void> saveTo(String path) async {
+    final bytes = await _locked(() async => _saveBytes());
+    await _writeFileAtomically(path, bytes);
   }
 
   String _textOf(pdfium.FPDF_PAGEOBJECT object, pdfium.FPDF_TEXTPAGE textPage) {
@@ -1672,7 +1735,11 @@ class _PdfiumSession {
     _redo.clear();
   }
 
-  Uint8List _saveBytes({int flags = 0}) {
+  static Uint8List _serializeDocument(
+    pdfium.PDFium api,
+    pdfium.FPDF_DOCUMENT document, {
+    int flags = 0,
+  }) {
     final sink = _PdfiumSink();
     final callback =
         ffi.NativeCallable<
@@ -1695,16 +1762,20 @@ class _PdfiumSession {
     try {
       writer.ref.version = 1;
       writer.ref.WriteBlock = callback.nativeFunction;
-      if (_api.FPDF_SaveAsCopy(_document, writer, flags) == 0) {
+      if (api.FPDF_SaveAsCopy(document, writer, flags) == 0) {
         throw StateError('PDFium could not save this edit.');
       }
-      final result = sink.takeBytes();
-      _currentBytes = Uint8List.fromList(result);
-      return result;
+      return sink.takeBytes();
     } finally {
       calloc.free(writer);
       callback.close();
     }
+  }
+
+  Uint8List _saveBytes({int flags = 0}) {
+    final result = _serializeDocument(_api, _document, flags: flags);
+    _currentBytes = Uint8List.fromList(result);
+    return result;
   }
 
   Future<void> dispose() async {

@@ -418,6 +418,10 @@ class _HomePageState extends State<HomePage> {
       await _importPdf(imagesOnly: source == 'images');
       return;
     }
+    if (source == 'blank_pdf') {
+      await _createBlankPdfDocument();
+      return;
+    }
     final path = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         builder: (_) => CameraCapturePage(
@@ -698,6 +702,91 @@ class _HomePageState extends State<HomePage> {
       onError: (Object error, StackTrace stack) {},
     );
     return write;
+  }
+
+  Future<void> _createBlankPdfDocument() async {
+    final nameController = TextEditingController(text: 'Untitled');
+    var pageCount = 1;
+    final options = await showDialog<({String name, int pages})>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const LocalizedText('New blank PDF'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: nameController,
+                maxLength: 80,
+                autofocus: true,
+                decoration: InputDecoration(labelText: tr('File name')),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const LocalizedText('Page count'),
+                  DropdownButton<int>(
+                    value: pageCount,
+                    items: [
+                      for (final count in [1, 2, 5, 10])
+                        DropdownMenuItem(value: count, child: Text('$count')),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) setDialogState(() => pageCount = value);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const LocalizedText('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, (
+                name: nameController.text,
+                pages: pageCount,
+              )),
+              child: const LocalizedText('Create'),
+            ),
+          ],
+        ),
+      ),
+    );
+    nameController.dispose();
+    if (options == null || !mounted) return;
+    final raw = options.name.trim().replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    final stem = raw.replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '');
+    final displayName = '${stem.isEmpty ? 'Untitled' : stem}.pdf';
+    try {
+      final directory = await _pdfDirectory();
+      final path =
+          '${directory.path}${Platform.pathSeparator}'
+          '${DateTime.now().microsecondsSinceEpoch}-$displayName';
+      await PdfiumObjectEditor.createBlankPdfFile(path, pages: options.pages);
+      final size = await File(path).length();
+      final sizeLabel = size >= 1024 * 1024
+          ? '${(size / 1024 / 1024).toStringAsFixed(1)} MB'
+          : '${(size / 1024).toStringAsFixed(1)} KB';
+      final now = DateTime.now();
+      final doc = _Document(
+        displayName,
+        'PDF',
+        sizeLabel,
+        '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}',
+        path: path,
+      );
+      if (!mounted) return;
+      setState(() => _documents.insert(0, doc));
+      await _saveDocuments();
+      if (mounted) await _openPdf(doc);
+    } catch (error) {
+      if (mounted) _message('Could not create blank PDF: $error');
+    }
   }
 
   Future<void> _createTextDocument() async {
@@ -1226,7 +1315,7 @@ class _HomePageState extends State<HomePage> {
                 document.isFavorite ? Icons.star : Icons.star_border,
                 color: const Color(0xFFE5A900),
               ),
-              title: Text(
+              title: LocalizedText(
                 document.isFavorite
                     ? 'Remove from favorites'
                     : 'Add to favorites',
@@ -1235,7 +1324,7 @@ class _HomePageState extends State<HomePage> {
             ),
             ListTile(
               leading: const Icon(Icons.folder_outlined),
-              title: const Text('Folder and tags'),
+              title: const LocalizedText('Folder and tags'),
               onTap: () => Navigator.pop(sheetContext, 'organize'),
             ),
             ListTile(
@@ -1440,7 +1529,7 @@ class _HomePageState extends State<HomePage> {
     final save = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Folder and tags'),
+        title: const LocalizedText('Folder and tags'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1466,11 +1555,11 @@ class _HomePageState extends State<HomePage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Cancel'),
+            child: const LocalizedText('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Save'),
+            child: const LocalizedText('Save'),
           ),
         ],
       ),
@@ -2252,7 +2341,7 @@ class _HomePageState extends State<HomePage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
+                                LocalizedText(
                                   resumeDocument == null
                                       ? 'Recently Added'
                                       : 'Continue Reading',
@@ -2263,15 +2352,20 @@ class _HomePageState extends State<HomePage> {
                                   ),
                                 ),
                                 const SizedBox(height: 4),
-                                Text(
-                                  resumeDocument == null
-                                      ? 'View your latest files in one place'
-                                      : '${resumeDocument.name}${resumeDocument.kind == 'PDF' ? ' · Page ${resumeDocument.lastPage}' : ' · Resume reading'}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Color(0xFFB4CECF),
-                                    fontSize: 10,
+                                ValueListenableBuilder<String>(
+                                  valueListenable: AppLanguage.instance,
+                                  builder: (_, _, _) => Text(
+                                    resumeDocument == null
+                                        ? tr(
+                                            'View your latest files in one place',
+                                          )
+                                        : '${resumeDocument.name}${resumeDocument.kind == 'PDF' ? ' · ${tr('Page ${resumeDocument.lastPage}')}' : ' · ${tr('Resume reading')}'}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Color(0xFFB4CECF),
+                                      fontSize: 10,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -2667,7 +2761,7 @@ class _SettingsPage extends StatelessWidget {
           onTap: () => showLicensePage(
             context: context,
             applicationName: 'Sara PDF Reader',
-            applicationVersion: 'v2.3',
+            applicationVersion: 'v2.4',
           ),
         ),
         Card(
@@ -2741,7 +2835,7 @@ class _SettingsPage extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 18, 4, 6),
           child: LocalizedText(
-            'Sara PDF Reader · v2.3',
+            'Sara PDF Reader · v2.4',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
