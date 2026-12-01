@@ -79,6 +79,29 @@ class PdfiumObjectEditor {
     await _execute('deletePages', {'pages': pages});
   }
 
+  Future<void> rotatePages(List<int> pages, {int quarterTurns = 1}) async {
+    await _execute('rotatePages', {
+      'pages': pages,
+      'turns': quarterTurns,
+    });
+  }
+
+  Future<void> movePage(int fromPage, int toPage) async {
+    await _execute('movePage', {'from': fromPage, 'to': toPage});
+  }
+
+  Future<void> addBlankPage({
+    int? afterPage,
+    double width = 595,
+    double height = 842,
+  }) async {
+    await _execute('addBlankPage', {
+      'after': ?afterPage,
+      'width': width,
+      'height': height,
+    });
+  }
+
   Future<void> cropPage(
     int page, {
     required double left,
@@ -392,6 +415,82 @@ Future<_EditorResult> _dispatchSession(
         final before = s._snapshot();
         for (final number in pages.reversed) {
           s._api.FPDFPage_Delete(s._document, number - 1);
+        }
+        s._pageCount = s._api.FPDF_GetPageCount(s._document);
+        s._commit(before);
+      });
+    case 'rotatePages':
+      await s._transaction(() async {
+        final pages = (d['pages']! as List).cast<int>().toSet().toList()
+          ..sort();
+        final turns = ((d['turns']! as int) % 4 + 4) % 4;
+        if (pages.isEmpty || pages.any((p) => p < 1 || p > s.pageCount)) {
+          throw RangeError('Select valid pages to rotate.');
+        }
+        if (turns == 0) return;
+        final before = s._snapshot();
+        for (final number in pages) {
+          final page = s._loadPage(number);
+          try {
+            final current = s._api.FPDFPage_GetRotation(page);
+            final normalized = current < 0 ? 0 : current % 4;
+            s._api.FPDFPage_SetRotation(page, (normalized + turns) % 4);
+          } finally {
+            s._api.FPDF_ClosePage(page);
+          }
+        }
+        s._commit(before);
+      });
+    case 'movePage':
+      await s._transaction(() async {
+        final fromPage = d['from']! as int;
+        final toPage = d['to']! as int;
+        if (fromPage < 1 ||
+            fromPage > s.pageCount ||
+            toPage < 1 ||
+            toPage > s.pageCount) {
+          throw RangeError('Select valid page positions.');
+        }
+        if (fromPage == toPage) return;
+        final before = s._snapshot();
+        final indexPtr = calloc<ffi.Int>()..value = fromPage - 1;
+        try {
+          if (s._api.FPDF_MovePages(s._document, indexPtr, 1, toPage - 1) ==
+              0) {
+            throw StateError('Could not move this PDF page.');
+          }
+        } finally {
+          calloc.free(indexPtr);
+        }
+        s._pageCount = s._api.FPDF_GetPageCount(s._document);
+        s._commit(before);
+      });
+    case 'addBlankPage':
+      await s._transaction(() async {
+        final width = d['width']! as double;
+        final height = d['height']! as double;
+        final afterPage = d['after'] as int? ?? s.pageCount;
+        if (s.pageCount >= 2000) {
+          throw ArgumentError('PDF documents support up to 2000 pages.');
+        }
+        if (!width.isFinite || !height.isFinite || width <= 0 || height <= 0) {
+          throw ArgumentError('Enter positive page dimensions.');
+        }
+        final insertIndex = afterPage.clamp(0, s.pageCount);
+        final before = s._snapshot();
+        final page = s._api.FPDFPage_New(
+          s._document,
+          insertIndex,
+          width,
+          height,
+        );
+        if (page == ffi.nullptr) {
+          throw StateError('Could not create a blank PDF page.');
+        }
+        try {
+          s._generate(page);
+        } finally {
+          s._api.FPDF_ClosePage(page);
         }
         s._pageCount = s._api.FPDF_GetPageCount(s._document);
         s._commit(before);

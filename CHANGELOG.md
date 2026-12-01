@@ -1,3 +1,11 @@
+## v2.3
+
+- Native PDF Page Rotation, Reordering, and Blank Page Creation (`PdfiumObjectEditor` & `PdfPageManager`):
+  - Rotate selected PDF pages by 90° clockwise natively (`FPDFPage_SetRotation`) with full undo/redo and atomic save.
+  - Move and reorder individual pages earlier or later (`FPDF_MovePages`) directly from the visual thumbnail grid while preserving selection.
+  - Insert blank A4 PDF pages (`FPDFPage_New`) at the end of a document or after any selected page.
+  - Added Undo and Redo controls directly in the `PdfPageManager` toolbar and full Sinhala translations (`90° කරකවන්න`, `හිස් පිටුවක්`, `පෙරට ගන්න`, `පසුවට ගන්න`, `ආපසු`, `යළි කරන්න`).
+
 ## v2.2
 
 - Security & stability hardening across Android native bridge (`MainActivity.kt`):

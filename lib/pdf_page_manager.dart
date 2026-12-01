@@ -95,7 +95,10 @@ class _PdfPageManagerState extends State<PdfPageManager> {
     super.dispose();
   }
 
-  Future<void> run(Future<void> Function() action) async {
+  Future<void> run(
+    Future<void> Function() action, {
+    List<int> nextSelection = const [],
+  }) async {
     if (busy) return;
     setState(() => busy = true);
     try {
@@ -103,7 +106,9 @@ class _PdfPageManagerState extends State<PdfPageManager> {
       changed = true;
       if (mounted) {
         setState(() {
-          selected.clear();
+          selected
+            ..clear()
+            ..addAll(nextSelection);
           loading = _load();
         });
       }
@@ -256,32 +261,105 @@ class _PdfPageManagerState extends State<PdfPageManager> {
           icon: const Icon(Icons.close),
           onPressed: busy ? null : () => Navigator.pop(context, changed),
         ),
+        actions: [
+          IconButton(
+            tooltip: tr('Undo'),
+            onPressed: busy || !widget.editor.canUndo
+                ? null
+                : () => run(widget.editor.undo),
+            icon: const Icon(Icons.undo),
+          ),
+          IconButton(
+            tooltip: tr('Redo'),
+            onPressed: busy || !widget.editor.canRedo
+                ? null
+                : () => run(widget.editor.redo),
+            icon: const Icon(Icons.redo),
+          ),
+        ],
       ),
       body: Column(
         children: [
           Wrap(
-            spacing: 8,
+            spacing: 4,
             children: [
-              TextButton(
-                onPressed: busy ? null : insert,
-                child: const LocalizedText('Insert PDF'),
+              TextButton.icon(
+                onPressed: busy
+                    ? null
+                    : () => run(
+                        () => widget.editor.addBlankPage(
+                          afterPage: selected.isEmpty
+                              ? null
+                              : (selected.toList()..sort()).last,
+                        ),
+                      ),
+                icon: const Icon(Icons.note_add_outlined, size: 18),
+                label: const LocalizedText('Blank page'),
               ),
-              TextButton(
+              TextButton.icon(
+                onPressed: busy ? null : insert,
+                icon: const Icon(Icons.post_add_outlined, size: 18),
+                label: const LocalizedText('Insert PDF'),
+              ),
+              TextButton.icon(
+                onPressed: busy || selected.isEmpty
+                    ? null
+                    : () => run(
+                        () => widget.editor.rotatePages(selected.toList()),
+                        nextSelection: selected.toList(),
+                      ),
+                icon: const Icon(Icons.rotate_right, size: 18),
+                label: const LocalizedText('Rotate 90°'),
+              ),
+              TextButton.icon(
+                onPressed: busy ||
+                        selected.length != 1 ||
+                        selected.single <= 1
+                    ? null
+                    : () {
+                        final target = selected.single - 1;
+                        run(
+                          () => widget.editor.movePage(selected.single, target),
+                          nextSelection: [target],
+                        );
+                      },
+                icon: const Icon(Icons.arrow_back, size: 18),
+                label: const LocalizedText('Move earlier'),
+              ),
+              TextButton.icon(
+                onPressed: busy ||
+                        selected.length != 1 ||
+                        selected.single >= widget.editor.pageCount
+                    ? null
+                    : () {
+                        final target = selected.single + 1;
+                        run(
+                          () => widget.editor.movePage(selected.single, target),
+                          nextSelection: [target],
+                        );
+                      },
+                icon: const Icon(Icons.arrow_forward, size: 18),
+                label: const LocalizedText('Move later'),
+              ),
+              TextButton.icon(
                 onPressed: busy || selected.isEmpty
                     ? null
                     : () => run(
                         () async =>
                             widget.editor.deletePages(selected.toList()),
                       ),
-                child: const LocalizedText('Delete selected'),
+                icon: const Icon(Icons.delete_outline, size: 18),
+                label: const LocalizedText('Delete selected'),
               ),
-              TextButton(
+              TextButton.icon(
                 onPressed: busy || selected.length != 1 ? null : crop,
-                child: const LocalizedText('Crop page'),
+                icon: const Icon(Icons.crop, size: 18),
+                label: const LocalizedText('Crop page'),
               ),
-              TextButton(
+              TextButton.icon(
                 onPressed: busy ? null : split,
-                child: const LocalizedText('Split PDF'),
+                icon: const Icon(Icons.call_split, size: 18),
+                label: const LocalizedText('Split PDF'),
               ),
             ],
           ),

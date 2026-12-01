@@ -1,20 +1,20 @@
 # Sara PDF Reader
 
-Free, open-source Android document reader and native PDF editor built with Flutter. Version **v2.2** (Android build 28).
+Free, open-source Android document reader and native PDF editor built with Flutter. Version **v2.3** (Android build 29).
 Read PDFs, preview Office documents, read EPUB books and UTF-8 text, edit PDF objects natively, and view images locally.
 The app was previously developed under the working name Pageflow.
-The v2.2 release focuses on security hardening, crash/OOM prevention, and input-validation fixes across the Android native bridge and PDF/Text editors.
+The v2.3 release adds native PDF page rotation, visual page reordering, blank page creation, and Undo/Redo inside Page Manager.
 iOS is not a supported release target yet.
 
 ## Download the APK
 
 | APK | Download size | Device |
 | --- | --- | --- |
-| [ARM64 APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.2/Sara-PDF-Reader-v2.2-arm64-v8a.apk) | 57.1 MB | Most modern Android phones |
-| [ARMv7 APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.2/Sara-PDF-Reader-v2.2-armeabi-v7a.apk) | 51.2 MB | Phones running 32-bit Android |
-| [Universal APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.2/Sara-PDF-Reader-v2.2.apk) | 127.9 MB | Use when unsure which architecture is supported |
+| [ARM64 APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.3/Sara-PDF-Reader-v2.3-arm64-v8a.apk) | 57.1 MB | Most modern Android phones |
+| [ARMv7 APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.3/Sara-PDF-Reader-v2.3-armeabi-v7a.apk) | 51.2 MB | Phones running 32-bit Android |
+| [Universal APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.3/Sara-PDF-Reader-v2.3.apk) | 128.0 MB | Use when unsure which architecture is supported |
 
-All three APKs have the same v2.2 reader and editor features and offline resources. The
+All three APKs have the same v2.3 reader and editor features and offline resources. The
 universal APK bundles native libraries for ARM64, ARMv7 and x86-64 together;
 the smaller APKs include the libraries for one architecture. Sizes use MiB,
 rounded to match GitHub's displayed MB sizes.
@@ -26,20 +26,21 @@ Each release has its own version tag, update notes, signed APK and SHA-256
 checksum. Older releases remain available when a new version is published.
 Install the APK on Android 8 or later. To update an existing installation,
 download and install the newer APK from the same publisher; the signing key
-must match. The current release label and Android version name are **v2.2**;
-Flutter's internal semantic version is `2.2.0+28`.
+must match. The current release label and Android version name are **v2.3**;
+Flutter's internal semantic version is `2.3.0+29`.
 
 See [RELEASING.md](RELEASING.md) for publishing the next version.
 
-## v2.2 improvements
+## v2.3 improvements
 
-- **Android Native Bridge Security & Stability (`MainActivity.kt`):** Enforced app-sandbox canonical path validation (`applicationInfo.dataDir`) and a 100-file cap on sharing; added strict filename sanitization, 256 MB batch cap, and exception-safe folder picker handling in `savePdfBatch`; completed pending `permissionResult`/`cameraResult` callbacks in `onDestroy`; added automatic 24-hour pruning of stale temporary `share` and `camera` cache files on startup.
-- **OOM & Crash Prevention:** Enforced 256 MB file-size caps in `PdfiumObjectEditor.open`, `_insertPdf`, `PdfPageManager.insert`, and `_mergeWithOtherPdfs` (up to 50 PDFs) before loading bytes into memory, and guarded nullable document paths.
-- **Input Validation & Redaction Guards:** Replaced raw `double.parse`/`int.parse` calls with finite, positive-bounds validation (`parseCropBounds`, `parseSplitGroups`, object transform fields, and insert page numbers); guarded zero-dimension and sub-pixel drags in `PdfRedactionPage`; sanitized exported TXT filenames and ensured `.tmp` cleanup in `TextFileEditor`.
+- **Native Page Rotation (`Rotate 90°`):** Rotate selected PDF pages by 90° clockwise natively using PDFium (`FPDFPage_SetRotation`) without flattening vector text.
+- **Visual Page Reordering (`Move earlier` / `Move later`):** Reorder any selected page step-by-step directly inside the Page Manager thumbnail grid (`FPDF_MovePages`) while preserving selection.
+- **Insert Blank Page (`Blank page`):** Create fresh blank A4 pages (`FPDFPage_New`) after the selected page or at the end of the document.
+- **Page Manager Undo / Redo & Sinhala UI:** Added Undo and Redo controls right in the `Pages and split PDF` toolbar with full Sinhala translations.
 
-See [update notes](release-notes/v2.2.md).
+See [update notes](release-notes/v2.3.md).
 
-[Download the Sara logo PNG](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.2/Sara-PDF-Reader-logo.png).
+[Download the Sara logo PNG](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.3/Sara-PDF-Reader-logo.png).
 
 ## Reader previews
 
