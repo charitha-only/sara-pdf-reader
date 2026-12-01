@@ -151,12 +151,19 @@ class _PdfRedactionPageState extends State<PdfRedactionPage> {
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final aspect =
-                      doc.pages[page - 1].width / doc.pages[page - 1].height;
+                  final pageObj = doc.pages[page - 1];
+                  if (pageObj.width <= 0 ||
+                      pageObj.height <= 0 ||
+                      constraints.maxWidth <= 0 ||
+                      constraints.maxHeight <= 0) {
+                    return const SizedBox.shrink();
+                  }
+                  final aspect = pageObj.width / pageObj.height;
                   final w = (constraints.maxHeight * aspect)
-                          .clamp(0, constraints.maxWidth)
+                          .clamp(0.0, constraints.maxWidth)
                           .toDouble(),
                       h = w / aspect;
+                  if (w <= 0 || h <= 0) return const SizedBox.shrink();
                   return Center(
                     child: SizedBox(
                       width: w,
@@ -174,14 +181,21 @@ class _PdfRedactionPageState extends State<PdfRedactionPage> {
                                     start!,
                                     d.localPosition,
                                   ).intersect(Rect.fromLTWH(0, 0, w, h));
-                                  current = Rect.fromLTRB(
+                                  final normalized = Rect.fromLTRB(
                                     rect.left / w,
                                     rect.top / h,
                                     rect.right / w,
                                     rect.bottom / h,
                                   );
+                                  current =
+                                      normalized.width > 0.002 &&
+                                          normalized.height > 0.002
+                                      ? normalized
+                                      : null;
                                 });
                               },
+                        onPanEnd: (_) => start = null,
+                        onPanCancel: () => start = null,
                         child: Stack(
                           children: [
                             Positioned.fill(

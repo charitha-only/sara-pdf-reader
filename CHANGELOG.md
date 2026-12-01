@@ -1,3 +1,15 @@
+## v2.2
+
+- Security & stability hardening across Android native bridge (`MainActivity.kt`):
+  - Enforced app-sandbox canonical path validation (`applicationInfo.dataDir`) and a 100-file cap on `sharePdf`/`sharePdfs` to block symlink/path traversal outside app storage.
+  - Hardened `savePdfBatch` with strict filename sanitization, a 256 MB batch limit, and `try/catch` around the folder picker intent so missing document-tree handlers cannot permanently lock split-PDF exports.
+  - Completed `permissionResult`/`cameraResult` and abandoned camera file cleanup in `onDestroy`, plus automatic 24-hour pruning of stale temporary `share` and `camera` cache directories on launch.
+- Input validation, OOM, and crash fixes across PDF/Text editors:
+  - Enforced 256 MB limits in `PdfiumObjectEditor.open`, `_insertPdf`, `PdfPageManager.insert`, and `_mergeWithOtherPdfs` (up to 50 PDFs) before loading bytes into native/Dart memory.
+  - Replaced unsafe `double.parse`/`int.parse` calls with finite, positive-bounds validation (`parseCropBounds`, `parseSplitGroups`, object transform fields, and insert page number).
+  - Guarded zero-dimension / sub-pixel drags in `PdfRedactionPage` to prevent `NaN` layout/coordinate errors.
+  - Sanitized exported TXT filenames and guaranteed `.tmp` cleanup in `TextFileEditor`.
+
 ## v2.1
 
 - Direct 1-tap access to Pages (reorder, rotate, delete, split), Forms (AcroForms), Redact (permanent black-out), and Convert & Export (Word, Excel, PowerPoint, TXT, CSV, PNG, JPEG, Merge PDFs) right from the PDF reader Edit Tools strip.

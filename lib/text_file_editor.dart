@@ -11,6 +11,20 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 
+String sanitizeTextFileName(String raw) {
+  final cleaned = raw
+      .trim()
+      .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), '_')
+      .trim();
+  final safe =
+      (cleaned.isEmpty || cleaned == '.' || cleaned == '..')
+      ? 'Untitled'
+      : cleaned.length > 120
+      ? cleaned.substring(0, 120)
+      : cleaned;
+  return safe.toLowerCase().endsWith('.txt') ? safe : '$safe.txt';
+}
+
 class TextFileEditor extends StatefulWidget {
   const TextFileEditor({
     super.key,
@@ -171,8 +185,12 @@ class _TextFileEditorState extends State<TextFileEditor> {
           '${widget.directory.path}${Platform.pathSeparator}${DateTime.now().microsecondsSinceEpoch}-$filename',
     );
     final temporary = File('${file.path}.tmp');
-    await temporary.writeAsBytes(bytes, flush: true);
-    await temporary.rename(file.path);
+    try {
+      await temporary.writeAsBytes(bytes, flush: true);
+      await temporary.rename(file.path);
+    } finally {
+      if (await temporary.exists()) await temporary.delete();
+    }
     return file;
   }
 
@@ -198,9 +216,7 @@ class _TextFileEditorState extends State<TextFileEditor> {
   Future<void> _export() async {
     try {
       await FilePicker.saveFile(
-        fileName: name.text.toLowerCase().endsWith('.txt')
-            ? name.text
-            : '${name.text}.txt',
+        fileName: sanitizeTextFileName(name.text),
         bytes: Uint8List.fromList(utf8.encode(content.text)),
         mimeType: 'text/plain',
       );

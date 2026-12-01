@@ -130,7 +130,23 @@ class MainActivity : FlutterActivity() {
         }
         incomingLaunch = documentIntent(intent)
         super.onCreate(savedInstanceState)
+        pruneStaleCache()
         receiveDocument(intent)
+    }
+
+    private fun pruneStaleCache() {
+        fileExecutor.execute {
+            val cutoff = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+            for (folderName in listOf("share", "camera")) {
+                val root = File(cacheDir, folderName)
+                if (!root.isDirectory) continue
+                root.listFiles()?.forEach { entry ->
+                    if (entry.lastModified() < cutoff) {
+                        entry.deleteRecursively()
+                    }
+                }
+            }
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -276,11 +292,25 @@ class MainActivity : FlutterActivity() {
                 if (batchResult != null) { result.error("busy", "A folder selection is already open.", null); return@setMethodCallHandler }
                 val names = call.argument<List<String>>("names") ?: emptyList()
                 val bytes = call.argument<List<ByteArray>>("bytes") ?: emptyList()
-                if (names.isEmpty() || names.size != bytes.size || names.size > 2000) { result.error("invalid", "Invalid split files.", null); return@setMethodCallHandler }
-                batchNames = names.map { it.replace(Regex("[<>:\"/\\\\|?*]"), "_") }
+                val totalBytes = bytes.sumOf { it.size.toLong() }
+                if (names.isEmpty() || names.size != bytes.size || names.size > 2000 || totalBytes > 256L * 1024 * 1024) {
+                    result.error("invalid", "Invalid split files or batch exceeds 256 MB.", null)
+                    return@setMethodCallHandler
+                }
+                batchNames = names.mapIndexed { index, raw ->
+                    val cleaned = raw.substringAfterLast('/').substringAfterLast('\\')
+                        .replace(Regex("[<>:\"/\\\\|?*\\p{Cntrl}]"), "_").trim().take(180)
+                    val safe = if (cleaned.isBlank() || cleaned == "." || cleaned == "..") "part-${index + 1}.pdf" else cleaned
+                    if (safe.lowercase().endsWith(".pdf")) safe else "$safe.pdf"
+                }
                 batchBytes = bytes
                 batchResult = result
-                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION), 2056)
+                try {
+                    startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION), 2056)
+                } catch (error: Exception) {
+                    batchResult = null; batchNames = emptyList(); batchBytes = emptyList()
+                    result.error("picker_unavailable", error.message ?: "No folder picker is available on this device.", null)
+                }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pageflow_reader/share")
             .setMethodCallHandler { call, result ->
@@ -293,13 +323,14 @@ class MainActivity : FlutterActivity() {
                 val paths = call.argument<List<String>>("paths") ?: listOfNotNull(call.argument<String>("path"))
                 val names = call.argument<List<String>>("names") ?: listOfNotNull(call.argument<String>("name"))
                 val mime = call.argument<String>("mimeType") ?: "application/pdf"
-                if(paths.isEmpty()) { result.error("missing_path", "Select files to share.", null); return@setMethodCallHandler }
+                if(paths.isEmpty() || paths.size > 100) { result.error("missing_path", "Select between 1 and 100 files to share.", null); return@setMethodCallHandler }
                 fileExecutor.execute {
                     try {
+                        val appDataRoot = File(applicationInfo.dataDir).canonicalFile.path + File.separator
                         val directory = File(cacheDir, "share/${System.nanoTime()}").also { if(!it.mkdirs()) throw IllegalStateException("Could not prepare share folder.") }
                         val files = paths.mapIndexed { index, path ->
-                            val source = File(path)
-                            if(!source.isFile) throw IllegalArgumentException("A selected file could not be found.")
+                            val source = File(path).canonicalFile
+                            if(!source.path.startsWith(appDataRoot) || !source.isFile) throw IllegalArgumentException("A selected file could not be accessed safely.")
                             val label = (names.getOrNull(index) ?: source.name).replace(Regex("[<>:\"/\\\\|?*\\p{Cntrl}]"), "_").take(200).ifBlank { source.name }
                             var destination = File(directory, label)
                             if (destination.exists()) destination = File(directory, "$index-$label")
@@ -369,6 +400,15 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    override fun onDestroy() { receiverResult?.error("closed", "Receiver verification closed.", null); receiverResult = null; batchResult?.error("closed", "Folder selection closed.", null); batchResult = null; fileExecutor.shutdown(); super.onDestroy() }
+    override fun onDestroy() {
+        permissionResult?.error("closed", "Permission request closed.", null); permissionResult = null
+        cameraResult?.error("closed", "Camera capture closed.", null); cameraResult = null
+        cameraFile?.delete(); cameraFile = null
+        receiverResult?.error("closed", "Receiver verification closed.", null); receiverResult = null
+        batchResult?.error("closed", "Folder selection closed.", null); batchResult = null
+        batchNames = emptyList(); batchBytes = emptyList()
+        fileExecutor.shutdown()
+        super.onDestroy()
+    }
 }
 

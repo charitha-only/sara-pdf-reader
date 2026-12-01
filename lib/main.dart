@@ -2667,7 +2667,7 @@ class _SettingsPage extends StatelessWidget {
           onTap: () => showLicensePage(
             context: context,
             applicationName: 'Sara PDF Reader',
-            applicationVersion: 'v2.1',
+            applicationVersion: 'v2.2',
           ),
         ),
         Card(
@@ -2741,7 +2741,7 @@ class _SettingsPage extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 18, 4, 6),
           child: LocalizedText(
-            'Sara PDF Reader · v2.1',
+            'Sara PDF Reader · v2.2',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -3240,10 +3240,12 @@ class _PdfReaderPageState extends State<_PdfReaderPage> {
   }
 
   Future<void> _openNativeObjectEditor() async {
+    final path = widget.document.path;
+    if (path == null) return;
     final savedPath = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         builder: (_) => _NativePdfEditorPage(
-          sourcePath: widget.document.path!,
+          sourcePath: path,
           pageNumber: _page,
         ),
       ),
@@ -4569,13 +4571,15 @@ class _PdfReaderPageState extends State<_PdfReaderPage> {
   }
 
   Future<void> _mergeWithOtherPdfs() async {
+    final currentPath = widget.document.path;
+    if (currentPath == null) return;
     final selected = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['pdf'],
     );
     if (!mounted || selected.isEmpty) return;
 
-    final sourcePaths = <String>{widget.document.path!};
+    final sourcePaths = <String>{currentPath};
     for (final file in selected) {
       final path = file.path;
       if (path == null) {
@@ -4585,11 +4589,24 @@ class _PdfReaderPageState extends State<_PdfReaderPage> {
       if (path.toLowerCase().endsWith('.pdf')) {
         sourcePaths.add(path);
       }
+      if (sourcePaths.length > 50) {
+        _message('Select up to 50 PDFs per merge.');
+        return;
+      }
     }
     if (sourcePaths.length < 2) {
       _message('Choose at least one other PDF to merge.');
       return;
     }
+    var totalInputBytes = 0;
+    for (final path in sourcePaths) {
+      totalInputBytes += await File(path).length();
+      if (totalInputBytes > PdfiumObjectEditor.maxPdfBytes) {
+        if (mounted) _message('Selected PDFs exceed the 256 MB merge limit.');
+        return;
+      }
+    }
+    if (!mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
     messenger.showSnackBar(
@@ -6338,16 +6355,35 @@ class _NativePdfEditorPageState extends State<_NativePdfEditorPage> {
               FilledButton.icon(
                 onPressed: _busy
                     ? null
-                    : () => _run(
-                        (editor) => editor.transformObject(
-                          _editingPage,
-                          selected.index,
-                          left: double.parse(_left.text),
-                          bottom: double.parse(_bottom.text),
-                          width: double.parse(_width.text),
-                          height: double.parse(_height.text),
-                        ),
-                      ),
+                    : () {
+                        final left = double.tryParse(_left.text.trim());
+                        final bottom = double.tryParse(_bottom.text.trim());
+                        final width = double.tryParse(_width.text.trim());
+                        final height = double.tryParse(_height.text.trim());
+                        if (left == null ||
+                            bottom == null ||
+                            width == null ||
+                            height == null ||
+                            ![left, bottom, width, height]
+                                .every((v) => v.isFinite) ||
+                            width <= 0 ||
+                            height <= 0) {
+                          _showMessage(
+                            'Enter finite coordinates and positive dimensions.',
+                          );
+                          return;
+                        }
+                        _run(
+                          (editor) => editor.transformObject(
+                            _editingPage,
+                            selected.index,
+                            left: left,
+                            bottom: bottom,
+                            width: width,
+                            height: height,
+                          ),
+                        );
+                      },
                 icon: const Icon(Icons.open_with),
                 label: const LocalizedText('Move / resize selected object'),
               ),

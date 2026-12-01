@@ -9,6 +9,38 @@ import 'package:pdfrx/pdfrx.dart' as pdfrx;
 
 import 'pdfium_object_editor.dart';
 
+({double left, double bottom, double right, double top}) parseCropBounds(
+  String expression,
+) {
+  final raw = expression.split(',');
+  if (raw.length != 4) {
+    throw ArgumentError('Enter four crop coordinates.');
+  }
+  final parts = raw.map((part) {
+    final value = double.tryParse(part.trim());
+    if (value == null || !value.isFinite) {
+      throw ArgumentError('Enter finite crop numbers.');
+    }
+    return value;
+  }).toList();
+  if (parts[0] >= parts[2] || parts[1] >= parts[3]) {
+    throw ArgumentError('Right must exceed left and top must exceed bottom.');
+  }
+  return (left: parts[0], bottom: parts[1], right: parts[2], top: parts[3]);
+}
+
+List<List<int>> parseSplitGroups(String expression, int pageCount) {
+  final parts = expression
+      .split(';')
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .toList();
+  if (parts.isEmpty) {
+    throw ArgumentError('Enter at least one page or range.');
+  }
+  return parts.map((group) => parsePdfPages(group, pageCount)).toList();
+}
+
 List<int> parsePdfPages(String expression, int pageCount) {
   final pages = <int>[];
   for (final part in expression.split(',')) {
@@ -120,10 +152,7 @@ class _PdfPageManagerState extends State<PdfPageManager> {
     );
     if (!mounted || expression == null) return;
     await run(() async {
-      final groups = expression
-          .split(';')
-          .map((g) => parsePdfPages(g, widget.editor.pageCount))
-          .toList();
+      final groups = parseSplitGroups(expression, widget.editor.pageCount);
       final parts = await widget.editor.splitPages(groups);
       if (Platform.isAndroid) {
         final stamp = DateTime.now().microsecondsSinceEpoch;
@@ -168,17 +197,27 @@ class _PdfPageManagerState extends State<PdfPageManager> {
       value: '${selected.isEmpty ? 1 : selected.first}',
     );
     if (!mounted || position == null) return;
+    final pageIndex = int.tryParse(position.trim());
+    if (pageIndex == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: LocalizedText('Enter a valid page number.')),
+        );
+      }
+      return;
+    }
     final picked = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: ['pdf'],
     );
     if (!mounted || picked == null) return;
-    await run(
-      () async => widget.editor.insertPdf(
-        int.parse(position),
-        await picked.readAsBytes(),
-      ),
-    );
+    await run(() async {
+      final path = picked.path;
+      if (path != null && await File(path).length() > PdfiumObjectEditor.maxPdfBytes) {
+        throw const FormatException('Insert PDF files up to 256 MB.');
+      }
+      await widget.editor.insertPdf(pageIndex, await picked.readAsBytes());
+    });
   }
 
   Future<void> crop() async {
@@ -193,16 +232,13 @@ class _PdfPageManagerState extends State<PdfPageManager> {
     );
     if (!mounted || values == null) return;
     await run(() async {
-      final parts = values.split(',').map(double.parse).toList();
-      if (parts.length != 4) {
-        throw ArgumentError('Enter four crop coordinates.');
-      }
+      final bounds = parseCropBounds(values);
       await widget.editor.cropPage(
         page,
-        left: parts[0],
-        bottom: parts[1],
-        right: parts[2],
-        top: parts[3],
+        left: bounds.left,
+        bottom: bounds.bottom,
+        right: bounds.right,
+        top: bounds.top,
       );
     });
   }

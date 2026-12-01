@@ -30,6 +30,8 @@ class PdfiumObjectEditor {
     ));
   }
 
+  static const maxPdfBytes = 256 * 1024 * 1024;
+
   static Future<PdfiumObjectEditor> open(
     String path, {
     int historyLimit = 20,
@@ -37,7 +39,11 @@ class PdfiumObjectEditor {
     if (historyLimit < 1) {
       throw ArgumentError('History limit must be positive.');
     }
-    final bytes = await File(path).readAsBytes();
+    final file = File(path);
+    if (await file.length() > maxPdfBytes) {
+      throw const FormatException('Edit PDF files up to 256 MB.');
+    }
+    final bytes = await file.readAsBytes();
     await pdfrx.pdfrxFlutterInitialize();
     final created = await pdfrx.PdfrxEntryFunctions.instance.compute(
       _createSession,
@@ -1449,6 +1455,9 @@ class _PdfiumSession {
   void _insertPdf(int beforePage, Uint8List bytes) {
     if (beforePage < 1 || beforePage > pageCount + 1) {
       throw RangeError('Invalid insert position.');
+    }
+    if (bytes.isEmpty || bytes.length > PdfiumObjectEditor.maxPdfBytes) {
+      throw ArgumentError('Insert PDF files between 1 byte and 256 MB.');
     }
     final before = _snapshot();
     final memory = calloc<ffi.Uint8>(bytes.length)
