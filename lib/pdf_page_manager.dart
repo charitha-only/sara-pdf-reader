@@ -159,40 +159,53 @@ class _PdfPageManagerState extends State<PdfPageManager> {
     await run(() async {
       final groups = parseSplitGroups(expression, widget.editor.pageCount);
       final parts = await widget.editor.splitPages(groups);
-      if (Platform.isAndroid) {
-        final stamp = DateTime.now().microsecondsSinceEpoch;
-        final saved = await const MethodChannel('pageflow_reader/files')
-            .invokeMethod<List<dynamic>>('savePdfBatch', {
-              'names': [
-                for (var i = 0; i < parts.length; i++)
-                  'pageflow-part-${i + 1}-$stamp.pdf',
-              ],
-              'bytes': parts,
-            });
-        if (saved != null) outputs.addAll(saved.cast<String>());
-        if (mounted && saved != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: LocalizedText('${saved.length} PDFs saved.')),
-          );
-        }
-        return;
-      }
-      final result = await FilePicker.getDirectoryPath(
-        dialogTitle: 'Choose a folder for split PDFs',
-      );
-      if (result == null) return;
-      for (var i = 0; i < parts.length; i++) {
-        final path =
-            '$result${Platform.pathSeparator}pageflow-part-${i + 1}-${DateTime.now().microsecondsSinceEpoch}.pdf';
-        await File(path).writeAsBytes(parts[i], flush: true);
-        outputs.add(path);
-      }
-      if (mounted) {
+      await _saveBatchParts(parts, 'pageflow-part');
+    });
+  }
+
+  Future<void> _saveBatchParts(List<Uint8List> parts, String prefix) async {
+    if (Platform.isAndroid) {
+      final stamp = DateTime.now().microsecondsSinceEpoch;
+      final saved = await const MethodChannel('pageflow_reader/files')
+          .invokeMethod<List<dynamic>>('savePdfBatch', {
+            'names': [
+              for (var i = 0; i < parts.length; i++)
+                '$prefix-${i + 1}-$stamp.pdf',
+            ],
+            'bytes': parts,
+          });
+      if (saved != null) outputs.addAll(saved.cast<String>());
+      if (mounted && saved != null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: LocalizedText('${parts.length} PDFs saved.')),
+          SnackBar(content: LocalizedText('${saved.length} PDFs saved.')),
         );
       }
-    });
+      return;
+    }
+    final result = await FilePicker.getDirectoryPath(
+      dialogTitle: 'Choose a folder for split PDFs',
+    );
+    if (result == null) return;
+    for (var i = 0; i < parts.length; i++) {
+      final path =
+          '$result${Platform.pathSeparator}$prefix-${i + 1}-${DateTime.now().microsecondsSinceEpoch}.pdf';
+      await File(path).writeAsBytes(parts[i], flush: true);
+      outputs.add(path);
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: LocalizedText('${parts.length} PDFs saved.')),
+      );
+    }
+  }
+
+  Future<void> extractSelected() async {
+    if (selected.isEmpty) return;
+    final pages = selected.toList()..sort();
+    await run(() async {
+      final parts = await widget.editor.splitPages([pages]);
+      await _saveBatchParts(parts, 'pageflow-extract');
+    }, nextSelection: pages);
   }
 
   Future<void> insert() async {
@@ -360,6 +373,11 @@ class _PdfPageManagerState extends State<PdfPageManager> {
                 onPressed: busy ? null : split,
                 icon: const Icon(Icons.call_split, size: 18),
                 label: const LocalizedText('Split PDF'),
+              ),
+              TextButton.icon(
+                onPressed: busy || selected.isEmpty ? null : extractSelected,
+                icon: const Icon(Icons.file_download_outlined, size: 18),
+                label: const LocalizedText('Extract pages'),
               ),
             ],
           ),

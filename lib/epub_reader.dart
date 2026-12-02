@@ -144,9 +144,9 @@ class _EpubReaderState extends State<EpubReader> {
       });
     });
     save();
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Bookmarked this position')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: LocalizedText('Bookmarked this position')),
+    );
   }
 
   Future<void> showBookmarks() async {

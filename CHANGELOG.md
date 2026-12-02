@@ -1,3 +1,15 @@
+## v2.5
+
+- Home Bulk PDF Merge & Folder/Tag Assignment (`_HomePageState` & `PdfiumObjectEditor.mergePdfFiles`):
+  - Select two or more PDFs directly on the Home library screen and tap **Merge selected PDFs** (`Icons.call_merge`) to combine them locally with a custom filename into a new library PDF (`PdfiumObjectEditor.mergePdfFiles`).
+  - Added **Bulk Folder & Tags** (`Icons.folder_outlined`) to the Home selection bar via a shared `_promptFolderAndTags` dialog, applying folders and tags across multiple documents in one step.
+- PDF Forms Undo/Redo & Page Manager 1-Tap Extract (`PdfFormPage` & `PdfPageManager`):
+  - Added **Undo** and **Redo** controls directly in `PdfFormPage`'s app bar backed by `PdfiumObjectEditor` history.
+  - Added **Extract pages** in `PdfPageManager` to export currently selected pages into a single standalone PDF using the shared batch-save pipeline.
+- Complete Sinhala (`si`) UI Coverage & Android Toolchain Upgrade:
+  - Localized all remaining raw English UI strings across `main.dart` (Welcome dialog, Bulk Rename dialog, Settings tiles, PDF search/contents/print, and Object Editor zoom/hint), `camera_capture.dart`, and `epub_reader.dart`.
+  - Upgraded Android Gradle Plugin in `android/settings.gradle.kts` from `8.13.2` to `9.0.1` and cleaned up `android/app/build.gradle.kts` configuration comments.
+
 ## v2.4
 
 - Create New Blank PDF Directly from Library (`AddDocumentMenu` & `PdfiumObjectEditor.createBlankPdfFile`):

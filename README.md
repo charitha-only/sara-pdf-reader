@@ -1,20 +1,20 @@
 # Sara PDF Reader
 
-Free, open-source Android document reader and native PDF editor built with Flutter. Version **v2.4** (Android build 30).
+Free, open-source Android document reader and native PDF editor built with Flutter. Version **v2.5** (Android build 31).
 Read PDFs, preview Office documents, read EPUB books and UTF-8 text, create blank PDFs on device, edit PDF objects natively, and view images locally.
 The app was previously developed under the working name Pageflow.
-The v2.4 release adds direct **New blank PDF** creation from the library `+` menu and expands Sinhala (`si`) localization across Home, add-document, and Office-viewer controls.
+The v2.5 release adds Home multi-select PDF merging and bulk folder/tag assignment, Undo/Redo in PDF Forms, 1-tap Extract Pages in Page Manager, full Sinhala (`si`) UI localization, and Android Gradle Plugin `9.0.1`.
 iOS is not a supported release target yet.
 
 ## Download the APK
 
 | APK | Download size | Device |
 | --- | --- | --- |
-| [ARM64 APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.4/Sara-PDF-Reader-v2.4-arm64-v8a.apk) | 57.1 MB | Most modern Android phones |
-| [ARMv7 APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.4/Sara-PDF-Reader-v2.4-armeabi-v7a.apk) | 51.2 MB | Phones running 32-bit Android |
-| [Universal APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.4/Sara-PDF-Reader-v2.4.apk) | 128.0 MB | Use when unsure which architecture is supported |
+| [ARM64 APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.5/Sara-PDF-Reader-v2.5-arm64-v8a.apk) | 56.3 MB | Most modern Android phones |
+| [ARMv7 APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.5/Sara-PDF-Reader-v2.5-armeabi-v7a.apk) | 50.3 MB | Phones running 32-bit Android |
+| [Universal APK](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.5/Sara-PDF-Reader-v2.5.apk) | 127.2 MB | Use when unsure which architecture is supported |
 
-All three APKs have the same v2.4 reader and editor features and offline resources. The
+All three APKs have the same v2.5 reader and editor features and offline resources. The
 universal APK bundles native libraries for ARM64, ARMv7 and x86-64 together;
 the smaller APKs include the libraries for one architecture. Sizes use MiB,
 rounded to match GitHub's displayed MB sizes.
@@ -26,20 +26,21 @@ Each release has its own version tag, update notes, signed APK and SHA-256
 checksum. Older releases remain available when a new version is published.
 Install the APK on Android 8 or later. To update an existing installation,
 download and install the newer APK from the same publisher; the signing key
-must match. The current release label and Android version name are **v2.4**;
-Flutter's internal semantic version is `2.4.0+30`.
+must match. The current release label and Android version name are **v2.5**;
+Flutter's internal semantic version is `2.5.0+31`.
 
 See [RELEASING.md](RELEASING.md) for publishing the next version.
 
-## v2.4 improvements
+## v2.5 improvements
 
-- **Create New Blank PDF Directly from Library (`New blank PDF`):** Tap `+` on the Home library and choose `New blank PDF` to generate a 1-, 2-, 5-, or 10-page A4 PDF on device with a custom file name, saved atomically via PDFium (`FPDF_CreateNewDocument` + `FPDFPage_New`) and opened right in the reader/editor.
-- **Shared Native PDFium Serializer & Input Guards:** Enforced page-count (`1..200`) and finite positive dimension checks alongside atomic `.tmp` writes cleanly decoupled from existing library save-error contracts.
-- **Expanded Sinhala (`si`) UI Localization:** Localized `AddDocumentMenu`, the `New blank PDF` dialog, Home `Recently Added` / `Continue Reading` cards, folder/tags and favorite sheet labels, and `OfficeViewer` zoom & page-fit menus.
+- **Home Multi-Select Merge PDFs & Bulk Folder/Tags:** Select 2+ PDFs in the Home library to merge them directly (`PdfiumObjectEditor.mergePdfFiles`), or assign a folder and comma-separated tags across multiple selected documents at once.
+- **PDF Forms Undo/Redo & Page Manager Extract Pages:** Added Undo and Redo buttons in `PdfFormPage` and a 1-tap `Extract pages` action in `PdfPageManager` sharing the batch save pipeline.
+- **Complete Sinhala (`si`) UI Coverage:** Localized remaining raw English strings across the Welcome dialog, Bulk Rename dialog, Settings tiles, PDF search/contents/print controls, Object Editor zoom/hint, Camera capture actions, and EPUB bookmark notice.
+- **Android Gradle Plugin `9.0.1` Upgrade:** Upgraded AGP (`8.13.2` → `9.0.1`) with Gradle `9.3.1`, updated `flutter_inappwebview_android` ProGuard config (`proguard-android-optimize.txt`), and cleaned up `android/app/build.gradle.kts`.
 
-See [update notes](release-notes/v2.4.md).
+See [update notes](release-notes/v2.5.md).
 
-[Download the Sara logo PNG](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.4/Sara-PDF-Reader-logo.png).
+[Download the Sara logo PNG](https://github.com/charitha-only/sara-pdf-reader/releases/download/v2.5/Sara-PDF-Reader-logo.png).
 
 ## Reader previews
 

@@ -455,9 +455,9 @@ class _HomePageState extends State<HomePage> {
       final settings = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Welcome to Sara PDF Reader'),
+          title: const LocalizedText('Welcome to Sara PDF Reader'),
           content: const SingleChildScrollView(
-            child: Text(
+            child: LocalizedText(
               'Open a PDF from your phone’s Files app, choose Sara PDF Reader, then choose Always if Android offers it. If another reader opens automatically, clear that app’s defaults in Settings first.\n\n'
               'For documents and images, choose the files you want to open in the Android file picker. When saving a copy, choose its destination and confirm Save. Access is granted to the selected file or location. Your originals stay unchanged.',
             ),
@@ -465,11 +465,11 @@ class _HomePageState extends State<HomePage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Continue'),
+              child: const LocalizedText('Continue'),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Open app settings'),
+              child: const LocalizedText('Open app settings'),
             ),
           ],
         ),
@@ -704,6 +704,21 @@ class _HomePageState extends State<HomePage> {
     return write;
   }
 
+  String _sanitizePdfFileName(String input, {String fallback = 'Untitled'}) {
+    final raw = input.trim().replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    final stem = raw.replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '');
+    return '${stem.isEmpty ? fallback : stem}.pdf';
+  }
+
+  String _formatDocumentSize(int bytes) => bytes >= 1024 * 1024
+      ? '${(bytes / 1024 / 1024).toStringAsFixed(1)} MB'
+      : '${(bytes / 1024).toStringAsFixed(1)} KB';
+
+  String _todayLabel() {
+    final now = DateTime.now();
+    return '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
+  }
+
   Future<void> _createBlankPdfDocument() async {
     final nameController = TextEditingController(text: 'Untitled');
     var pageCount = 1;
@@ -759,9 +774,7 @@ class _HomePageState extends State<HomePage> {
     );
     nameController.dispose();
     if (options == null || !mounted) return;
-    final raw = options.name.trim().replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-    final stem = raw.replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '');
-    final displayName = '${stem.isEmpty ? 'Untitled' : stem}.pdf';
+    final displayName = _sanitizePdfFileName(options.name);
     try {
       final directory = await _pdfDirectory();
       final path =
@@ -769,15 +782,11 @@ class _HomePageState extends State<HomePage> {
           '${DateTime.now().microsecondsSinceEpoch}-$displayName';
       await PdfiumObjectEditor.createBlankPdfFile(path, pages: options.pages);
       final size = await File(path).length();
-      final sizeLabel = size >= 1024 * 1024
-          ? '${(size / 1024 / 1024).toStringAsFixed(1)} MB'
-          : '${(size / 1024).toStringAsFixed(1)} KB';
-      final now = DateTime.now();
       final doc = _Document(
         displayName,
         'PDF',
-        sizeLabel,
-        '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}',
+        _formatDocumentSize(size),
+        _todayLabel(),
         path: path,
       );
       if (!mounted) return;
@@ -1388,7 +1397,7 @@ class _HomePageState extends State<HomePage> {
     final prefix = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Rename selected documents'),
+        title: const LocalizedText('Rename selected documents'),
         content: TextField(
           controller: input,
           maxLength: 80,
@@ -1400,11 +1409,11 @@ class _HomePageState extends State<HomePage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c),
-            child: const Text('Cancel'),
+            child: const LocalizedText('Cancel'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(c, input.text),
-            child: const Text('Rename'),
+            child: const LocalizedText('Rename'),
           ),
         ],
       ),
@@ -1524,8 +1533,11 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Future<void> _organizeDocument(_Document doc) async {
-    var folder = doc.folder, tags = doc.tags.join(', ');
+  Future<({String folder, List<String> tags})?> _promptFolderAndTags({
+    String initialFolder = '',
+    String initialTags = '',
+  }) async {
+    var folder = initialFolder, tags = initialTags;
     final save = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -1564,9 +1576,7 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
     );
-    if (save != true || !mounted) return;
-    final index = _documents.indexWhere((d) => d.path == doc.path);
-    if (index < 0) return;
+    if (save != true || !mounted) return null;
     final labels = <String, String>{};
     for (final tag in tags.split(',')) {
       final clean = tag.trim();
@@ -1577,13 +1587,117 @@ class _HomePageState extends State<HomePage> {
         );
       }
     }
+    return (folder: folder.trim(), tags: labels.values.take(30).toList());
+  }
+
+  Future<void> _organizeDocument(_Document doc) async {
+    final result = await _promptFolderAndTags(
+      initialFolder: doc.folder,
+      initialTags: doc.tags.join(', '),
+    );
+    if (result == null || !mounted) return;
+    final index = _documents.indexWhere((d) => d.path == doc.path);
+    if (index < 0) return;
     setState(
       () => _documents[index] = _documents[index].copyWith(
-        folder: folder.trim(),
-        tags: labels.values.take(30).toList(),
+        folder: result.folder,
+        tags: result.tags,
       ),
     );
     await _saveDocuments();
+  }
+
+  Future<void> _organizeSelectedDocuments() async {
+    final selectedPaths = Set<String>.from(_selectedPaths);
+    if (selectedPaths.isEmpty) return;
+    final result = await _promptFolderAndTags();
+    if (result == null || !mounted) return;
+    var updated = 0;
+    setState(() {
+      for (var i = 0; i < _documents.length; i++) {
+        final doc = _documents[i];
+        if (doc.path != null && selectedPaths.contains(doc.path)) {
+          _documents[i] = doc.copyWith(
+            folder: result.folder,
+            tags: result.tags,
+          );
+          updated++;
+        }
+      }
+      _selectedPaths.clear();
+    });
+    await _saveDocuments();
+    if (mounted && updated > 0) {
+      _message('${tr('Folder and tags')} ($updated)');
+    }
+  }
+
+  Future<void> _mergeSelectedDocuments() async {
+    final selectedPdfs = _documents
+        .where(
+          (d) =>
+              d.path != null &&
+              _selectedPaths.contains(d.path) &&
+              d.kind == 'PDF',
+        )
+        .toList();
+    if (selectedPdfs.length < 2) {
+      _message(tr('Choose at least two PDFs to merge.'));
+      return;
+    }
+    final nameController = TextEditingController(text: 'Merged');
+    final outputName = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const LocalizedText('Merge selected PDFs'),
+        content: TextField(
+          controller: nameController,
+          maxLength: 80,
+          autofocus: true,
+          decoration: InputDecoration(labelText: tr('File name')),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const LocalizedText('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, nameController.text),
+            child: const LocalizedText('Merge'),
+          ),
+        ],
+      ),
+    );
+    nameController.dispose();
+    if (outputName == null || !mounted) return;
+    final displayName = _sanitizePdfFileName(outputName, fallback: 'Merged');
+    try {
+      final directory = await _pdfDirectory();
+      final outPath =
+          '${directory.path}${Platform.pathSeparator}'
+          '${DateTime.now().microsecondsSinceEpoch}-$displayName';
+      await PdfiumObjectEditor.mergePdfFiles(
+        selectedPdfs.map((d) => d.path!).toList(),
+        outPath,
+      );
+      final size = await File(outPath).length();
+      final mergedDoc = _Document(
+        displayName,
+        'PDF',
+        _formatDocumentSize(size),
+        _todayLabel(),
+        path: outPath,
+      );
+      if (!mounted) return;
+      setState(() {
+        _documents.insert(0, mergedDoc);
+        _selectedPaths.clear();
+      });
+      await _saveDocuments();
+      if (mounted) await _openPdf(mergedDoc);
+    } catch (error) {
+      if (mounted) _message('Could not merge these PDFs: $error');
+    }
   }
 
   Future<void> _openPdf(_Document doc) async {
@@ -2117,31 +2231,45 @@ class _HomePageState extends State<HomePage> {
                         icon: const Icon(Icons.select_all),
                       ),
                       IconButton(
-                        tooltip: 'Favorite selected PDFs',
+                        tooltip: tr('Favorite selected PDFs'),
                         onPressed: _toggleSelectedFavorites,
                         color: Colors.white,
                         icon: const Icon(Icons.star_border),
                       ),
                       IconButton(
-                        tooltip: 'Share selected PDFs',
+                        tooltip: tr('Folder and tags'),
+                        onPressed: _organizeSelectedDocuments,
+                        color: Colors.white,
+                        icon: const Icon(Icons.folder_outlined),
+                      ),
+                      IconButton(
+                        tooltip: tr('Merge selected PDFs'),
+                        onPressed: _selectedPaths.length >= 2
+                            ? _mergeSelectedDocuments
+                            : null,
+                        color: Colors.white,
+                        icon: const Icon(Icons.call_merge),
+                      ),
+                      IconButton(
+                        tooltip: tr('Share selected PDFs'),
                         onPressed: _shareSelectedDocuments,
                         color: Colors.white,
                         icon: const Icon(Icons.share_outlined),
                       ),
                       IconButton(
-                        tooltip: 'Rename selected documents',
+                        tooltip: tr('Rename selected documents'),
                         onPressed: _renameSelectedDocuments,
                         color: Colors.white,
                         icon: const Icon(Icons.drive_file_rename_outline),
                       ),
                       IconButton(
-                        tooltip: 'Remove selected PDFs',
+                        tooltip: tr('Remove selected PDFs'),
                         onPressed: _removeSelectedDocuments,
                         color: Colors.white,
                         icon: const Icon(Icons.delete_outline),
                       ),
                       IconButton(
-                        tooltip: 'Cancel selection',
+                        tooltip: tr('Cancel selection'),
                         onPressed: () => setState(_selectedPaths.clear),
                         color: Colors.white,
                         icon: const Icon(Icons.close),
@@ -2720,16 +2848,16 @@ class _SettingsPage extends StatelessWidget {
         const LanguageChoice(),
         ListTile(
           leading: const Icon(Icons.security),
-          title: const Text('Permissions'),
-          subtitle: const Text('Camera, photos and file access'),
+          title: const LocalizedText('Permissions'),
+          subtitle: const LocalizedText('Camera, photos and file access'),
           onTap: () => Navigator.of(context).push<void>(
             MaterialPageRoute(builder: (_) => const ReaderPermissionsPage()),
           ),
         ),
         ListTile(
           leading: const Icon(Icons.system_update_alt),
-          title: const Text('Latest version / update notes'),
-          subtitle: const Text('Open GitHub releases in your browser'),
+          title: const LocalizedText('Latest version / update notes'),
+          subtitle: const LocalizedText('Open GitHub releases in your browser'),
           onTap: () async {
             try {
               await openReleaseLink(latestReleaseUrl);
@@ -2743,7 +2871,7 @@ class _SettingsPage extends StatelessWidget {
         ),
         ListTile(
           leading: const Icon(Icons.history),
-          title: const Text('All versions and APK downloads'),
+          title: const LocalizedText('All versions and APK downloads'),
           onTap: () async {
             try {
               await openReleaseLink(allReleasesUrl);
@@ -2761,7 +2889,7 @@ class _SettingsPage extends StatelessWidget {
           onTap: () => showLicensePage(
             context: context,
             applicationName: 'Sara PDF Reader',
-            applicationVersion: 'v2.4',
+            applicationVersion: 'v2.5',
           ),
         ),
         Card(
@@ -2835,7 +2963,7 @@ class _SettingsPage extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 18, 4, 6),
           child: LocalizedText(
-            'Sara PDF Reader · v2.4',
+            'Sara PDF Reader · v2.5',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -3247,12 +3375,12 @@ class _PdfReaderPageState extends State<_PdfReaderPage> {
       final dest = await showDialog<pdfrx.PdfDest>(
         context: context,
         builder: (c) => AlertDialog(
-          title: const Text('Document contents'),
+          title: const LocalizedText('Document contents'),
           content: SizedBox(
             width: 420,
             height: 400,
             child: entries.isEmpty
-                ? const Text(
+                ? const LocalizedText(
                     'This PDF has no document contents. Use page thumbnails or bookmarks.',
                   )
                 : ListView.builder(
@@ -4710,50 +4838,18 @@ class _PdfReaderPageState extends State<_PdfReaderPage> {
       ),
     );
 
-    final sources = <pdfrx.PdfDocument>[];
-    pdfrx.PdfDocument? output;
     File? savedFile;
     try {
-      await pdfrx.pdfrxFlutterInitialize();
-      for (final path in sourcePaths) {
-        final source = await pdfrx.PdfDocument.openFile(path);
-        sources.add(source);
-      }
-      final totalPages = sources.fold<int>(
-        0,
-        (count, source) => count + source.pages.length,
-      );
-      if (totalPages > 200) {
-        throw Exception(
-          'This merge flow supports up to 200 pages per output. '
-          'The selected PDFs contain $totalPages pages.',
-        );
-      }
-
       final baseName = widget.document.name.replaceAll(
         RegExp(r'\.pdf$', caseSensitive: false),
         '',
       );
-      output = await pdfrx.PdfDocument.createNew(
-        sourceName: '$baseName-merged.pdf',
-      );
-      output.pages = [for (final source in sources) ...source.pages];
-      if (!await output.assemble()) {
-        throw Exception('The selected pages could not be assembled.');
-      }
-      final bytes = await output.encodePdf();
-      await output.dispose();
-      output = null;
-      for (final source in sources) {
-        await source.dispose();
-      }
-      sources.clear();
-
       final now = DateTime.now();
       final mergedName = '${baseName}_merged_${now.millisecondsSinceEpoch}.pdf';
       final destination =
           '${File(widget.document.path!).parent.path}${Platform.pathSeparator}$mergedName';
-      savedFile = await File(destination).writeAsBytes(bytes, flush: true);
+      await PdfiumObjectEditor.mergePdfFiles(sourcePaths.toList(), destination);
+      savedFile = File(destination);
       final savedDate = DateTime.now();
       final mergedDocument = _Document(
         mergedName,
@@ -4770,11 +4866,6 @@ class _PdfReaderPageState extends State<_PdfReaderPage> {
       }
       if (mounted) {
         _message('Could not merge these PDFs: $error');
-      }
-    } finally {
-      await output?.dispose();
-      for (final source in sources) {
-        await source.dispose();
       }
     }
   }
@@ -5284,11 +5375,11 @@ class _PdfReaderPageState extends State<_PdfReaderPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: const LocalizedText('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, input.text.trim()),
-            child: const Text('Find'),
+            child: const LocalizedText('Find'),
           ),
         ],
       ),
@@ -5356,7 +5447,7 @@ class _PdfReaderPageState extends State<_PdfReaderPage> {
               label: const LocalizedText('Edit'),
             ),
           IconButton(
-            tooltip: 'Print',
+            tooltip: tr('Print'),
             icon: const Icon(Icons.print),
             onPressed: widget.document.path == null
                 ? null
@@ -6346,7 +6437,7 @@ class _NativePdfEditorPageState extends State<_NativePdfEditorPage> {
                 ),
               ],
             ),
-            const Text(
+            const LocalizedText(
               'Tap a highlighted text block to edit it. Choose any page above; use OCR for scanned text.',
             ),
             Align(
@@ -6354,7 +6445,7 @@ class _NativePdfEditorPageState extends State<_NativePdfEditorPage> {
               child: TextButton.icon(
                 onPressed: _busy ? null : _zoomPage,
                 icon: const Icon(Icons.zoom_in),
-                label: const Text('Zoom page'),
+                label: const LocalizedText('Zoom page'),
               ),
             ),
             const SizedBox(height: 10),

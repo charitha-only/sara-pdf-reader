@@ -73,6 +73,24 @@ class _PdfFormPageState extends State<PdfFormPage> {
     await update(field, text: value);
   }
 
+  Future<void> _runHistory(Future<void> Function() action) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      await action();
+      changed = true;
+      if (mounted) setState(() => loading = widget.editor.formFields());
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: LocalizedText('Could not update form history: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: false,
@@ -86,6 +104,22 @@ class _PdfFormPageState extends State<PdfFormPage> {
           icon: const Icon(Icons.close),
           onPressed: busy ? null : () => Navigator.pop(context, changed),
         ),
+        actions: [
+          IconButton(
+            tooltip: tr('Undo'),
+            onPressed: busy || !widget.editor.canUndo
+                ? null
+                : () => _runHistory(widget.editor.undo),
+            icon: const Icon(Icons.undo),
+          ),
+          IconButton(
+            tooltip: tr('Redo'),
+            onPressed: busy || !widget.editor.canRedo
+                ? null
+                : () => _runHistory(widget.editor.redo),
+            icon: const Icon(Icons.redo),
+          ),
+        ],
       ),
       body: FutureBuilder<List<PdfFormField>>(
         future: loading,

@@ -1,3 +1,4 @@
+import 'app_language.dart';
 import 'scan_export.dart';
 import 'scan_enhance.dart';
 import 'document_print.dart';
@@ -957,26 +958,26 @@ class _CameraCapturePageState extends State<CameraCapturePage> {
                           onPressed: busy || original == null
                               ? null
                               : () => output('save'),
-                          child: const Text('Save as…'),
+                          child: const LocalizedText('Save as…'),
                         ),
                         OutlinedButton(
                           onPressed: busy || original == null
                               ? null
                               : () => output('share'),
-                          child: const Text('Share'),
+                          child: const LocalizedText('Share'),
                         ),
                         TextButton.icon(
                           onPressed: busy || original == null
                               ? null
                               : () => output('print'),
                           icon: const Icon(Icons.print),
-                          label: const Text('Print'),
+                          label: const LocalizedText('Print'),
                         ),
                         TextButton(
                           onPressed: busy || original == null
                               ? null
                               : () => output('library'),
-                          child: const Text('Add to library'),
+                          child: const LocalizedText('Add to library'),
                         ),
                       ],
                     ),

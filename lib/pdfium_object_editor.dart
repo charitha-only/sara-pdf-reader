@@ -58,6 +58,69 @@ class PdfiumObjectEditor {
     );
   }
 
+  /// Merges 2..50 local PDF files up to 256 MB total input / [maxPages] pages.
+  static Future<void> mergePdfFiles(
+    List<String> sourcePaths,
+    String destinationPath, {
+    int maxPages = maxBlankPages,
+  }) async {
+    final ordered = <String>[];
+    final seen = <String>{};
+    for (final path in sourcePaths) {
+      if (path.toLowerCase().endsWith('.pdf') && seen.add(path)) {
+        ordered.add(path);
+      }
+    }
+    if (ordered.length < 2) {
+      throw ArgumentError('Choose at least two PDFs to merge.');
+    }
+    if (ordered.length > 50) {
+      throw ArgumentError('Select up to 50 PDFs per merge.');
+    }
+    var totalInputBytes = 0;
+    for (final path in ordered) {
+      totalInputBytes += await File(path).length();
+      if (totalInputBytes > maxPdfBytes) {
+        throw const FormatException('Selected PDFs exceed the 256 MB merge limit.');
+      }
+    }
+    await pdfrx.pdfrxFlutterInitialize();
+    final sources = <pdfrx.PdfDocument>[];
+    pdfrx.PdfDocument? output;
+    try {
+      for (final path in ordered) {
+        sources.add(await pdfrx.PdfDocument.openFile(path));
+      }
+      final totalPages = sources.fold<int>(
+        0,
+        (count, source) => count + source.pages.length,
+      );
+      if (totalPages > maxPages) {
+        throw ArgumentError(
+          'This merge flow supports up to $maxPages pages per output. '
+          'The selected PDFs contain $totalPages pages.',
+        );
+      }
+      final name = destinationPath.split(RegExp(r'[\\/]')).last;
+      output = await pdfrx.PdfDocument.createNew(sourceName: name);
+      output.pages = [for (final source in sources) ...source.pages];
+      if (!await output.assemble()) {
+        throw StateError('The selected pages could not be assembled.');
+      }
+      final bytes = await output.encodePdf();
+      await _PdfiumSession._writeFileAtomically(
+        destinationPath,
+        bytes,
+        createParent: true,
+      );
+    } finally {
+      await output?.dispose();
+      for (final source in sources) {
+        await source.dispose();
+      }
+    }
+  }
+
   static Future<PdfiumObjectEditor> open(
     String path, {
     int historyLimit = 20,
